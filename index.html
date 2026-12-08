@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#F6F5F2">
+<meta name="robots" content="noindex, nofollow">
+<title>Kaskade</title>
+<link rel="icon" href="data:,">
+<style>
+  /* 6b: slika preko cijelog prozora, kontrole preko slike; svijetle pilule, jedan naglasak (mint), meke sjene.
+     Sistemski font, dvije debljine (400, 600), dvije veličine (15 i 13 px). */
+  :root {
+    --podloga: rgba(246, 245, 242, .9); --podloga-jaka: rgba(246, 245, 242, .96); --puna: #F6F5F2;
+    --tekst: #2B2B2B; --rub: rgba(43, 43, 43, .10); --lebdi: rgba(43, 43, 43, .07);
+    --naglasak: #9FE3C6; --na-naglasku: #14533A; --sivo: #E6E4DF; --sivo-tekst: #A3A19B;
+    --sjena-1: 0 1px 2px rgba(20, 20, 19, .06), 0 6px 18px rgba(20, 20, 19, .12);
+    --sjena-2: 0 2px 6px rgba(20, 20, 19, .10), 0 12px 30px rgba(20, 20, 19, .20);
+    --prsten: 0 0 0 3px var(--naglasak), 0 0 0 5px rgba(20, 83, 58, .45);
+    --t: 180ms; --m: 12px; --dno: 100px;
+    --v1: 15px; --v2: 13px;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; background: #20201e; }
+  body { margin: 0; color: var(--tekst); background: var(--puna);
+    font: 400 var(--v1)/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  button { font: inherit; color: inherit; margin: 0; -webkit-tap-highlight-color: transparent; }
+  svg { display: block; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* ---- raspored: "preko" (računalo, vodoravni mobitel, cijeli zaslon) i "uspravno" (mobitel uspravno) */
+  html.preko, html.preko body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  .pozornica { position: relative; overflow: hidden; background: #20201e; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  html.preko .pozornica { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; }
+  html.uspravno .pozornica { width: 100%; height: clamp(56.25vw, 52svh, 100vw); }
+  .ispod { display: none; }
+  html.uspravno .ispod { display: block; padding: 16px var(--m) 28px; }
+
+  /* ---- slojevi (okretanje, 360, slike) */
+  .sloj { position: absolute; inset: 0; display: none; }
+  .sloj.on { display: block; }
+  .zum-sloj { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+  .zum-sloj img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; visibility: hidden; pointer-events: none; }
+  .zum-sloj img.on { visibility: visible; }
+  .zum-sloj img.detalj { z-index: 2; }
+  #orbit { cursor: grab; }
+  .zum { touch-action: pan-y; }
+  html.preko .zum { touch-action: none; }
+  .zum.uvecano { cursor: move; touch-action: none; }
+  .vuce, .zum.uvecano.vuce { cursor: grabbing; }
+  #pano { touch-action: none; cursor: grab; }
+  #pano canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  /* Slike: K1 do K5 nose utisnut potpis (napomena i izvori) u dnu slike, pa se pokazuju cijele (bez obrezivanja), iznad donje trake */
+  html.preko #slike { bottom: var(--dno); }
+  #slike .zum-sloj img { object-fit: contain; }
+  .bez-gl { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 24px; text-align: center; color: #fff; }
+
+  /* ---- zajednički izgled kontrola */
+  .ploca { background: var(--podloga); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
+    border: 1px solid var(--rub); box-shadow: var(--sjena-1); border-radius: 999px; }
+  .gumb { min-width: 44px; min-height: 44px; border: 0; border-radius: 999px; padding: 0 16px; cursor: pointer; font-weight: 600; line-height: 44px;
+    background: transparent; color: var(--tekst); white-space: nowrap;
+    transition: background-color var(--t), color var(--t), box-shadow var(--t), transform var(--t); }
+  .gumb:hover { background: var(--lebdi); }
+  .gumb[aria-selected="true"], .gumb[aria-pressed="true"], .gumb[aria-current="true"] { background: var(--naglasak); color: var(--na-naglasku); }
+  .gumb:disabled { color: var(--sivo-tekst); cursor: default; background: transparent; }
+  .gumb:focus-visible, .oznaka:focus-visible { outline: none; box-shadow: var(--prsten); }
+  .gumb:focus:not(:focus-visible) { outline: none; }
+  .samostalan { box-shadow: var(--sjena-1); background: var(--podloga); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
+    border: 1px solid var(--rub); }
+  .samostalan:hover:not(:disabled) { background: var(--podloga-jaka); box-shadow: var(--sjena-2); transform: translateY(-1px); }
+  .samostalan:focus-visible { box-shadow: var(--prsten), var(--sjena-1); }
+  .gumb.ikona { width: 44px; padding: 0; display: inline-grid; place-items: center; }
+  .skupina { display: inline-flex; gap: 2px; padding: 3px; }
+
+  /* ---- gore: naziv, kartice; desno Blizu/Daleko i Izvori */
+  .vrh { position: absolute; left: 0; right: 0; top: 0; z-index: 6; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    padding: calc(var(--m) + env(safe-area-inset-top, 0px)) calc(var(--m) + env(safe-area-inset-right, 0px)) 0 calc(var(--m) + env(safe-area-inset-left, 0px));
+    pointer-events: none; }
+  .vrh > * { pointer-events: auto; }
+  .vrh-l, .vrh-d { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .vrh-d { flex-direction: row-reverse; justify-content: flex-start; }
+  html.uspravno .izbor-orbita { position: absolute; right: calc(var(--m) + env(safe-area-inset-right, 0px)); top: calc(var(--m) + 60px + env(safe-area-inset-top, 0px)); }
+  .ime { font-weight: 600; padding: 0 14px 0 16px; line-height: 50px; height: 52px; }
+  .ime-k { display: inline-flex; align-items: center; }
+  .ime-k .ime { padding-right: 6px; }
+  .izvori-i { display: none; }
+  @media (max-width: 459px) { .izvori-tekst { display: none; } .izvori-i { display: grid; } .skupina .gumb { padding: 0 12px; } .ime { padding-left: 13px; } }
+  @media (max-width: 379px) { .ime { display: none; } }
+
+  /* ---- zum (desno dolje), strelice (lijevo i desno na sredini), cijeli zaslon (lijevo dolje, samo mobitel uspravno) */
+  .zum-gumbi { position: absolute; right: calc(var(--m) + env(safe-area-inset-right, 0px)); bottom: calc(var(--dno) + 10px); z-index: 5; }
+  .strelica { position: absolute; top: 50%; z-index: 5; margin-top: -22px; }
+  .strelica.l { left: calc(var(--m) + env(safe-area-inset-left, 0px)); }
+  .strelica.d { right: calc(var(--m) + env(safe-area-inset-right, 0px)); }
+  .strelica:hover:not(:disabled) { transform: translateY(-1px); }
+  #cijeli { position: absolute; left: calc(var(--m) + env(safe-area-inset-left, 0px)); bottom: calc(var(--dno) + 10px); z-index: 6; }
+
+  /* ---- dolje: traka pogleda i napomena */
+  .dno { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 0 calc(var(--m) + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(var(--m) + env(safe-area-inset-left, 0px)); pointer-events: none; }
+  .dno > * { pointer-events: auto; }
+  .traka { max-width: min(100%, 1240px); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x; }
+  .traka::-webkit-scrollbar { display: none; }
+  .traka.dalje-d { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+  .traka.dalje-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+  .traka.dalje-l.dalje-d { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+  .traka ul { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; width: max-content; }
+  .traka .gumb b { font-weight: 600; margin-right: .4em; }
+  .traka .gumb.istaknuta:not([aria-current="true"]) { background: var(--lebdi); box-shadow: inset 0 0 0 2px var(--naglasak); }
+  .napomena { margin: 0; font-size: var(--v2); line-height: 1.35; text-align: center; padding: 6px 14px; color: var(--tekst);
+    background: var(--podloga-jaka); border-radius: 999px; box-shadow: var(--sjena-1); max-width: 100%; text-wrap: balance; }
+  html.uspravno .napomena { border-radius: 16px; }
+  /* uspravni mobitel: popisi ispod slike, u više redaka */
+  html.uspravno .ispod .traka { overflow: visible; max-width: none; border-radius: 20px; padding: 6px; touch-action: auto; }
+  html.uspravno .ispod .traka ul { flex-wrap: wrap; width: auto; gap: 4px; }
+  .ispod h2 { margin: 0 0 10px 4px; font-size: var(--v2); font-weight: 600; }
+  .ispod p { margin: 18px 4px 0; font-size: var(--v2); }
+
+  /* ---- uputa i učitavanje */
+  .uputa { position: absolute; left: 50%; bottom: calc(var(--dno) + 14px); transform: translateX(-50%); z-index: 5; pointer-events: none;
+    font-size: var(--v2); padding: 8px 14px; white-space: nowrap; transition: opacity var(--t); }
+  .uputa.skriveno { opacity: 0; }
+  html.uspravno .uputa { display: none; }
+  .ucitavanje { position: absolute; left: 0; top: 0; height: 3px; width: 100%; z-index: 7; pointer-events: none; }
+  .ucitavanje i { display: block; height: 100%; width: 0; background: var(--naglasak); transition: width var(--t); }
+  .ucitavanje.gotovo { opacity: 0; transition: opacity .2s; }
+  .znacka { position: absolute; left: 50%; top: calc(var(--m) + 62px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 5; pointer-events: none;
+    font-size: var(--v2); padding: 6px 12px; display: none; }
+  .znacka.on { display: block; }
+
+  /* ---- mirovanje: nakon 3 s kontrole se povuku (napomena ostaje) */
+  .blijedi { transition: opacity .2s ease; }
+  html.mirno .pozornica .blijedi:not(:hover):not(:focus-within) { opacity: .28; }
+
+  /* ---- točke: bijeli krug s prstenom u boji naglaska; naziv u svijetloj piluli uz točku */
+  .oznake { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+  .oznaka { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; border-radius: 50%; background: none;
+    pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .oznaka b { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #fff;
+    box-shadow: 0 0 0 3px var(--naglasak), 0 2px 8px rgba(0, 0, 0, .38); transition: transform var(--t), box-shadow var(--t); }
+  .oznaka:hover, .oznaka.istaknuta, .oznaka.aktivna, .oznaka:focus-visible { z-index: 2; }
+  .oznaka:hover b, .oznaka.istaknuta b, .oznaka.aktivna b, .oznaka:focus-visible b { transform: scale(1.3);
+    box-shadow: 0 0 0 3px var(--naglasak), 0 0 0 9px rgba(159, 227, 198, .5), 0 2px 10px rgba(0, 0, 0, .38); }
+  .oznaka:focus-visible { box-shadow: none; }
+  .oznaka span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) translate(var(--dx, 0px), var(--dy, -30px));
+    background: var(--podloga-jaka); color: var(--tekst); font-size: var(--v2); font-weight: 600; line-height: 16px; padding: 6px 11px; border-radius: 999px;
+    white-space: nowrap; box-shadow: var(--sjena-1); }
+  .oznaka.bez-natpisa span { display: none; }
+  .oznaka.bez-natpisa:hover span, .oznaka.bez-natpisa.istaknuta span, .oznaka.bez-natpisa.aktivna span, .oznaka.bez-natpisa:focus-visible span { display: block; }
+  .oznaka.sakrij { display: none; }
+
+  /* ---- Izvori */
+  dialog { max-width: min(600px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); border: 1px solid var(--rub); border-radius: 20px; padding: 22px 24px 18px;
+    background: var(--puna); color: var(--tekst); box-shadow: var(--sjena-2); }
+  dialog::backdrop { background: rgba(20, 20, 19, .35); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+  dialog h2 { margin: 18px 0 6px; font-size: var(--v1); font-weight: 600; }
+  dialog h2:first-child { margin-top: 0; }
+  dialog p, dialog ul { margin: 0; font-size: var(--v2); }
+  dialog ul { padding-left: 1.1em; }
+  dialog li { margin: 3px 0; }
+  dialog form { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; font-size: var(--v2); }
+  dialog form .gumb { background: var(--naglasak); color: var(--na-naglasku); }
+  dialog form .gumb:hover { box-shadow: var(--sjena-1); transform: translateY(-1px); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0s !important; animation: none !important; }
+    .samostalan:hover:not(:disabled), .strelica:hover:not(:disabled), dialog form .gumb:hover { transform: none; }
+  }
+</style>
+</head>
+<body>
+<main class="pozornica" id="pozornica">
+  <div class="vrh">
+    <div class="vrh-l">
+      <div class="ploca ime-k blijedi">
+        <span class="ime" aria-hidden="true">kaskade</span><h1 class="sr">Kaskade</h1>
+        <div class="skupina" role="tablist" aria-label="Prikaz">
+          <button class="gumb" role="tab" id="k-orbit" aria-selected="true" aria-controls="orbit">Okretanje</button>
+          <button class="gumb" role="tab" id="k-pano" aria-selected="false" aria-controls="pano">360</button>
+          <button class="gumb" role="tab" id="k-slike" aria-selected="false" aria-controls="slike">Slike</button>
+        </div>
+      </div>
+    </div>
+    <div class="vrh-d">
+      <button id="izvori-gumb" type="button" class="gumb samostalan blijedi" aria-label="Izvori i o prikazu" aria-haspopup="dialog">
+        <span class="izvori-tekst">Izvori</span>
+        <svg class="izvori-i" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 8v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="9" cy="5.3" r="1.1" fill="currentColor"/></svg>
+      </button>
+      <div class="ploca skupina izbor-orbita blijedi" id="izbor-orbita" role="group" aria-label="Udaljenost">
+        <button type="button" class="gumb" data-o="blizu" aria-pressed="true">Blizu</button>
+        <button type="button" class="gumb" data-o="daleko" aria-pressed="false">Daleko</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sloj on zum" id="orbit" role="img" aria-label="Okretanje oko zemljišta: povuci lijevo ili desno, ili koristi strelice; kotačić ili dva prsta za zum" tabindex="0">
+    <div class="zum-sloj" id="orbit-sloj"></div>
+    <div class="oznake" id="oznake-orbit"></div>
+    <button class="gumb ikona samostalan strelica l kontrola blijedi" id="lijevo" aria-label="Okreni ulijevo"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="gumb ikona samostalan strelica d kontrola blijedi" id="desno" aria-label="Okreni udesno"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="ploca skupina zum-gumbi kontrola blijedi"><button type="button" class="gumb ikona" data-zum="-" aria-label="Umanji"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button type="button" class="gumb ikona" data-zum="+" aria-label="Uvećaj"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9h11M9 3.5v11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+    <div class="ploca znacka" id="znacka-orbit">učitavam detalje</div>
+  </div>
+  <div class="sloj" id="pano" tabindex="0" aria-label="Pogled 360: povuci za gledanje uokolo">
+    <canvas id="platno"></canvas>
+    <div class="oznake" id="oznake-pano"></div>
+    <div class="ploca skupina zum-gumbi kontrola blijedi"><button type="button" class="gumb ikona" data-zum="-" aria-label="Umanji"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button type="button" class="gumb ikona" data-zum="+" aria-label="Uvećaj"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9h11M9 3.5v11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+    <div class="bez-gl" id="bez-gl">Ovaj preglednik ne podržava WebGL, pa se pogled 360 ne može prikazati.</div>
+  </div>
+  <div class="sloj zum" id="slike" role="img" tabindex="0">
+    <div class="zum-sloj" id="slike-sloj"><img id="slika-osnova" alt="" width="2560" height="1440" decoding="async" draggable="false"></div>
+    <div class="ploca skupina zum-gumbi kontrola blijedi"><button type="button" class="gumb ikona" data-zum="-" aria-label="Umanji"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button type="button" class="gumb ikona" data-zum="+" aria-label="Uvećaj"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9h11M9 3.5v11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+    <div class="ploca znacka" id="znacka-slike">učitavam detalje</div>
+  </div>
+
+  <div class="ploca uputa blijedi" id="uputa">Povuci za okretanje · kotačić za zum · klikni točku za 360</div>
+  <div class="ucitavanje" id="ucitavanje"><i></i></div>
+  <button id="cijeli" type="button" class="gumb ikona samostalan blijedi" aria-label="Cijeli zaslon" aria-pressed="false" hidden>
+    <svg class="cz-na" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 7V3h4M11 3h4v4M15 11v4h-4M7 15H3v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <svg class="cz-van" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" style="display:none"><path d="M7 3v4H3M15 7h-4V3M11 15v-4h4M3 11h4v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+
+  <div class="dno" id="dno">
+    <nav class="ploca traka blijedi" id="traka" aria-label="Pogledi">
+      <ul id="tocke" aria-label="Pogledi 360"></ul>
+      <ul id="popis-slika" aria-label="Slike" hidden></ul>
+    </nav>
+    <p class="napomena" id="napomena">Vizualizacija postojećeg stanja i okolice, privremeni teren. Nije odobren projekt.</p>
+  </div>
+</main>
+<section class="ispod" id="ispod" aria-label="Popis">
+  <h2 id="ispod-naslov">Pogledi 360</h2>
+  <div id="ispod-mjesto"></div>
+  <p>Artificial Media</p>
+</section>
+
+<dialog id="izvori" aria-labelledby="o-prikazu">
+  <h2 id="o-prikazu">O prikazu</h2>
+  <p>Idejna 3D vizualizacija turističkog naselja na terasama uz rijeku. Prvi korak je model postojećeg stanja zemljišta i okolice; raspored naselja i kućice slijede.</p>
+  <p style="margin-top:8px">Vizualizacija postojećeg stanja i okolice, privremeni teren. Nije odobren projekt.</p>
+  <h2>Izvori podloga</h2>
+  <ul id="izvori-popis"></ul>
+  <form method="dialog"><span>Artificial Media</span><button class="gumb">Zatvori</button></form>
+</dialog>
+
+<script>
+"use strict";
+const D = {"orbite":{"blizu":{"mapa":"orbit_blizu/","kadrova":36,"oznake":[{"t1":[36.378,35.863],"t2":[39.164,41.921],"t3":[40.647,50.576],"plato":[67.482,37.761],"most":[20.342,15.508],"zrak":[50.0,16.198],"ulaz":[74.102,36.12],"ulaz_donji":[69.787,30.952],"put_jug":[53.556,62.654],"obala":[26.712,20.665],"t1_zapad":[27.601,38.94],"centar":[75.019,43.972],"zrak_rijeka":[27.466,5.146]},{"t1":[38.18,33.792],"t2":[39.397,40.07],"t3":[39.036,48.681],"plato":[68.381,40.809],"most":[27.051,12.109],"zrak":[50.0,16.198],"ulaz":[75.584,40.299],"ulaz_donji":[72.205,34.296],"put_jug":[49.283,62.949],"t1_zapad":[29.477,35.366],"centar":[74.874,48.488],"zrak_rijeka":[33.939,2.95]},{"t1":[40.237,32.067],"t2":[39.937,38.315],"t3":[37.834,46.561],"plato":[68.762,44.059],"most":[33.759,9.666],"zrak":[50.0,16.198],"ulaz":[76.386,44.851],"ulaz_donji":[74.15,38.121],"put_jug":[45.046,62.361],"t1_zapad":[31.795,32.245],"centar":[73.868,53.078],"zrak_rijeka":[40.419,1.527]},{"t1":[42.493,30.708],"t2":[40.752,36.701],"t3":[37.062,44.304],"plato":[68.566,47.423],"most":[40.457,8.101],"zrak":[50.0,16.198],"ulaz":[76.391,49.671],"ulaz_donji":[75.516,42.378],"put_jug":[41.056,60.931],"t1_zapad":[34.467,29.604],"t3_zapad":[26.861,39.486],"centar":[71.94,57.559],"zrak_rijeka":[46.898,0.834]},{"t1":[44.896,29.728],"t2":[41.809,35.265],"t3":[36.723,41.995],"plato":[67.745,50.794],"most":[47.145,7.359],"zrak":[50.0,16.198],"ulaz":[75.495,54.613],"ulaz_donji":[76.188,46.994],"put_jug":[37.498,58.755],"t1_zapad":[37.414,27.456],"t3_zapad":[28.054,35.715],"centar":[69.072,61.712],"zrak_rijeka":[53.377,0.849]},{"t1":[47.396,29.133],"t2":[43.072,34.036],"t3":[36.801,39.711],"plato":[66.276,54.043],"most":[53.829,7.417],"zrak":[50.0,16.198],"ulaz":[73.617,59.484],"ulaz_donji":[76.054,51.856],"put_jug":[34.517,55.971],"t1_zapad":[40.567,25.807],"t3_zapad":[29.788,32.31],"centar":[65.311,65.301],"zrak_rijeka":[59.857,1.573]},{"t1":[49.944,28.929],"t2":[44.502,33.037],"t3":[37.269,37.521],"plato":[64.165,57.025],"most":[60.518,8.276],"zrak":[50.0,16.198],"ulaz":[70.726,64.05],"ulaz_donji":[75.014,56.809],"put_jug":[32.208,52.741],"t1_zapad":[43.865,24.659],"t3_zapad":[31.969,29.319],"centar":[60.778,68.091],"zrak_rijeka":[66.336,3.027]},{"t1":[52.492,29.116],"t2":[46.061,32.285],"t3":[38.089,35.481],"plato":[61.456,59.593],"most":[67.217,9.966],"zrak":[50.0,16.198],"ulaz":[66.854,68.048],"ulaz_donji":[72.997,61.654],"put_jug":[30.616,49.234],"t1_zapad":[47.254,24.01],"t3_zapad":[34.512,26.771],"centar":[55.67,69.88],"zrak_rijeka":[72.808,5.257]},{"t1":[54.995,29.694],"t2":[47.71,31.791],"t3":[39.221,33.638],"plato":[58.235,61.602],"most":[73.927,12.542],"zrak":[50.0,16.198],"ulaz":[62.118,71.215],"ulaz_donji":[69.979,66.152],"put_jug":[29.743,45.607],"obala":[72.313,20.107],"t1_zapad":[50.681,23.86],"t3_zapad":[37.339,24.683],"centar":[50.249,70.53],"zrak_rijeka":[79.255,8.334]},{"t1":[57.404,30.657],"t2":[49.411,31.564],"t3":[40.619,32.029],"plato":[54.631,62.932],"most":[80.634,16.09],"zrak":[50.0,16.198],"ulaz":[56.72,73.313],"ulaz_donji":[66.007,70.039],"put_jug":[29.557,42.001],"obala":[77.82,23.669],"t1_zapad":[54.099,24.208],"t3_zapad":[40.38,23.063],"centar":[44.814,69.988],"zrak_rijeka":[85.637,12.35]},{"t1":[59.668,31.999],"t2":[51.124,31.606],"t3":[42.238,30.68],"plato":[50.805,63.498],"most":[87.308,20.728],"zrak":[50.0,16.198],"ulaz":[50.942,74.176],"ulaz_donji":[61.208,73.055],"put_jug":[30.0,38.532],"obala":[83.14,28.196],"t1_zapad":[57.458,25.055],"t3_zapad":[43.574,21.914],"centar":[39.666,68.297],"zrak_rijeka":[91.888,17.427]},{"t1":[61.735,33.708],"t2":[52.813,31.917],"t3":[44.031,29.613],"plato":[46.94,63.263],"most":[93.887,26.609],"zrak":[50.0,16.198],"ulaz":[45.109,73.731],"ulaz_donji":[55.797,74.973],"put_jug":[31.002,35.291],"obala":[88.173,33.777],"t1_zapad":[60.705,26.402],"t3_zapad":[46.865,21.237],"centar":[35.071,65.59],"zrak_rijeka":[97.897,23.712]},{"t1":[63.549,35.765],"t2":[54.438,32.492],"t3":[45.954,28.842],"plato":[43.223,62.242],"zrak":[50.0,16.198],"ulaz":[39.556,72.015],"ulaz_donji":[50.058,75.64],"put_jug":[32.486,32.347],"obala":[92.779,40.509],"t1_zapad":[63.784,28.249],"t3_zapad":[50.203,21.03],"centar":[31.233,62.064]},{"t1":[65.051,38.142],"t2":[55.96,33.323],"t3":[47.962,28.377],"plato":[39.826,60.502],"zrak":[50.0,16.198],"ulaz":[34.581,69.168],"ulaz_donji":[44.315,74.999],"put_jug":[34.377,29.749],"obala":[96.759,48.478],"t1_zapad":[66.631,30.594],"t3_zapad":[53.537,21.294],"centar":[28.282,57.952]},{"t1":[66.18,40.8],"t2":[57.342,34.396],"t3":[50.013,28.222],"plato":[36.891,58.15],"zrak":[50.0,16.198],"ulaz":[30.414,65.408],"ulaz_donji":[38.894,73.105],"put_jug":[36.599,27.529],"obala":[99.847,57.739],"t1_zapad":[69.172,33.428],"t3_zapad":[56.82,22.029],"centar":[26.268,53.492]},{"t1":[66.878,43.687],"t2":[58.545,35.693],"t3":[52.063,28.381],"plato":[34.524,55.322],"zrak":[50.0,16.198],"ulaz":[27.201,60.996],"ulaz_donji":[34.081,70.109],"put_jug":[39.087,25.708],"t1_zapad":[71.326,36.733],"t3_zapad":[59.998,23.235],"centar":[25.181,48.904]},{"t1":[67.087,46.734],"t2":[59.531,37.188],"t3":[54.071,28.85],"plato":[32.786,52.166],"zrak":[50.0,16.198],"ulaz":[24.998,56.196],"ulaz_donji":[30.091,66.236],"put_jug":[41.775,24.299],"t1_zapad":[73.0,40.475],"t3_zapad":[63.016,24.911],"centar":[24.961,44.375]},{"t1":[66.76,49.853],"t2":[60.263,38.85],"t3":[55.992,29.624],"plato":[31.697,48.829],"zrak":[50.0,16.198],"ulaz":[23.794,51.253],"ulaz_donji":[27.054,61.747],"put_jug":[44.608,23.31],"t1_zapad":[74.097,44.598],"t3_zapad":[65.812,27.055],"centar":[25.52,40.051]},{"t1":[65.864,52.941],"t2":[60.71,40.64],"t3":[57.783,30.695],"plato":[31.246,45.447],"zrak":[50.0,16.198],"ulaz":[23.52,46.376],"ulaz_donji":[25.016,56.907],"put_jug":[47.532,22.744],"t1_zapad":[74.513,49.02],"t3_zapad":[68.316,29.658],"centar":[26.755,36.043]},{"t1":[64.388,55.878],"t2":[60.842,42.512],"t3":[59.399,32.047],"plato":[31.394,42.138],"zrak":[50.0,16.198],"ulaz":[24.079,41.724],"ulaz_donji":[23.957,51.954],"put_jug":[50.496,22.602],"t1_zapad":[74.152,53.622],"t3_zapad":[70.448,32.702],"centar":[28.56,32.426]},{"t1":[62.349,58.533],"t2":[60.641,44.409],"t3":[60.794,33.659],"plato":[32.086,38.997],"zrak":[50.0,16.198],"ulaz":[25.355,37.416],"ulaz_donji":[23.807,47.089],"put_jug":[53.452,22.886],"t1_zapad":[72.933,58.249],"t3_zapad":[72.122,36.154],"centar":[30.834,29.249]},{"t1":[59.796,60.776],"t2":[60.094,46.272],"t3":[61.923,35.505],"plato":[33.258,36.1],"zrak":[50.0,16.198],"ulaz":[27.233,33.532],"ulaz_donji":[24.464,42.467],"put_jug":[56.351,23.594],"t1_zapad":[70.808,62.706],"t3_zapad":[73.243,39.965],"centar":[33.486,26.541]},{"t1":[56.817,62.484],"t2":[59.205,48.034],"t3":[62.739,37.547],"plato":[34.841,33.503],"zrak":[50.0,16.198],"ulaz":[29.603,30.121],"ulaz_donji":[25.817,38.201],"put_jug":[59.142,24.724],"t1_zapad":[67.777,66.77],"t3_zapad":[73.714,44.057],"centar":[36.432,24.317]},{"t1":[53.528,63.56],"t2":[57.988,49.626],"t3":[63.202,39.739],"plato":[36.768,31.247],"zrak":[50.0,16.198],"ulaz":[32.367,27.212],"ulaz_donji":[27.751,34.368],"put_jug":[61.77,26.271],"t1_zapad":[63.903,70.203],"t3_zapad":[73.443,48.325],"centar":[39.6,22.583]},{"t1":[50.077,63.937],"t2":[56.475,50.983],"t3":[63.275,42.023],"plato":[38.973,29.359],"zrak":[50.0,16.198],"ulaz":[35.438,24.817],"ulaz_donji":[30.161,31.013],"put_jug":[64.176,28.227],"t1_zapad":[59.325,72.775],"t3_zapad":[72.355,52.626],"centar":[42.928,21.339]},{"t1":[46.622,63.592],"t2":[54.716,52.043],"t3":[62.931,44.332],"plato":[41.396,27.858],"zrak":[50.0,16.198],"ulaz":[38.739,22.94],"ulaz_donji":[32.949,28.164],"put_jug":[66.296,30.577],"t1_zapad":[54.25,74.301],"t3_zapad":[70.4,56.787],"centar":[46.359,20.585]},{"t1":[43.323,62.546],"t2":[52.771,52.758],"t3":[62.154,46.588],"plato":[43.981,26.755],"zrak":[50.0,16.198],"ulaz":[42.207,21.579],"ulaz_donji":[36.031,25.833],"put_jug":[68.059,33.295],"t1_zapad":[48.942,74.662],"t3_zapad":[67.575,60.605],"centar":[49.842,20.319]},{"t1":[40.327,60.863],"t2":[50.717,53.093],"t3":[60.947,48.706],"plato":[46.674,26.057],"zrak":[50.0,16.198],"ulaz":[45.782,20.732],"ulaz_donji":[39.334,24.021],"put_jug":[69.391,36.344],"obala":[0.616,94.626],"t1_zapad":[43.692,73.83],"t3_zapad":[63.937,63.862],"centar":[53.326,20.541]},{"t1":[37.753,58.641],"t2":[48.634,53.03],"t3":[59.331,50.598],"plato":[49.426,25.767],"zrak":[50.0,16.198],"ulaz":[49.415,20.396],"ulaz_donji":[42.794,22.729],"put_jug":[70.214,39.67],"t1_zapad":[38.785,71.87],"t3_zapad":[59.607,66.35],"centar":[56.764,21.25]},{"t1":[35.69,56.002],"t2":[46.605,52.574],"t3":[57.351,52.177],"plato":[52.188,25.887],"zrak":[50.0,16.198],"ulaz":[53.055,20.569],"ulaz_donji":[46.355,21.954],"t1_zapad":[34.465,68.931],"t3_zapad":[54.776,67.893],"centar":[60.103,22.449]},{"t1":[34.188,53.075],"t2":[44.711,51.747],"t3":[55.072,53.367],"plato":[54.911,26.416],"zrak":[50.0,16.198],"ulaz":[56.654,21.251],"ulaz_donji":[49.964,21.692],"t1_zapad":[30.914,65.219],"t3_zapad":[49.689,68.376],"centar":[63.289,24.139]},{"t1":[33.267,49.991],"t2":[43.023,50.588],"t3":[52.583,54.106],"plato":[57.547,27.352],"zrak":[50.0,16.198],"ulaz":[60.162,22.447],"ulaz_donji":[53.574,21.944],"obala":[2.627,50.007],"t1_zapad":[28.239,60.971],"t3_zapad":[44.619,67.761],"centar":[66.258,26.319]},{"t1":[32.916,46.87],"t2":[41.598,49.15],"t3":[49.984,54.355],"plato":[60.044,28.688],"zrak":[50.0,16.198],"ulaz":[63.524,24.158],"ulaz_donji":[57.136,22.709],"put_jug":[67.099,53.86],"obala":[6.472,41.814],"t1_zapad":[26.476,56.421],"t3_zapad":[39.837,66.095],"centar":[68.939,28.983],"zrak_rijeka":[2.351,23.418]},{"t1":[33.102,43.818],"t2":[40.481,47.498],"t3":[47.386,54.1],"plato":[62.347,30.417],"most":[0.643,32.759],"zrak":[50.0,16.198],"ulaz":[66.676,26.386],"ulaz_donji":[60.598,23.991],"put_jug":[64.558,56.959],"obala":[10.984,34.872],"t1_zapad":[25.606,51.782],"t3_zapad":[35.583,63.504],"centar":[71.252,32.119],"zrak_rijeka":[8.374,17.188]},{"t1":[33.779,40.923],"t2":[39.697,45.697],"t3":[44.898,53.355],"plato":[64.397,32.523],"most":[7.062,25.668],"zrak":[50.0,16.198],"ulaz":[69.548,29.132],"ulaz_donji":[63.905,25.791],"put_jug":[61.371,59.557],"obala":[15.954,29.095],"t1_zapad":[25.564,47.235],"t3_zapad":[32.037,60.167],"centar":[73.104,35.697],"zrak_rijeka":[14.632,12.158]},{"t1":[34.891,38.253],"t2":[39.259,43.817],"t3":[42.623,52.16],"plato":[66.131,34.983],"most":[13.66,19.979],"zrak":[50.0,16.198],"ulaz":[72.055,32.383],"ulaz_donji":[66.992,28.113],"put_jug":[57.65,61.497],"obala":[21.232,24.39],"t1_zapad":[26.263,42.92],"centar":[74.395,39.673],"zrak_rijeka":[21.018,8.184]}]},"daleko":{"mapa":"orbit/","kadrova":36,"oznake":[{"t1":[42.255,38.474],"t2":[44.081,41.918],"t3":[45.118,46.435],"plato":[59.727,39.603],"most":[31.248,25.219],"zrak":[50.0,28.53],"ulaz":[63.466,38.677],"ulaz_donji":[61.397,35.6],"obala":[35.459,28.647],"t1_zapad":[37.425,40.244],"centar":[63.429,43.018],"zrak_rijeka":[35.902,18.911]},{"t1":[43.221,37.256],"t2":[44.164,40.899],"t3":[44.233,45.473],"plato":[60.098,41.307],"most":[35.269,22.782],"zrak":[50.0,28.53],"ulaz":[64.045,41.027],"ulaz_donji":[62.609,37.588],"obala":[38.827,26.7],"t1_zapad":[38.307,38.184],"centar":[63.106,45.378],"zrak_rijeka":[39.837,17.259]},{"t1":[44.36,36.226],"t2":[44.42,39.918],"t3":[43.545,44.379],"plato":[60.171,43.077],"most":[39.46,20.986],"zrak":[50.0,28.53],"ulaz":[64.215,43.496],"ulaz_donji":[63.495,39.794],"put_jug":[47.542,52.058],"obala":[42.356,25.301],"t1_zapad":[39.491,36.333],"centar":[62.346,47.689],"zrak_rijeka":[43.892,16.169]},{"t1":[45.638,35.403],"t2":[44.837,39.004],"t3":[43.071,43.194],"plato":[59.927,44.86],"most":[43.762,19.813],"zrak":[50.0,28.53],"ulaz":[63.943,46.012],"ulaz_donji":[64.01,42.169],"put_jug":[45.538,51.401],"obala":[45.99,24.445],"t1_zapad":[40.932,34.728],"centar":[61.149,49.864],"zrak_rijeka":[48.016,15.632]},{"t1":[47.022,34.804],"t2":[45.4,38.179],"t3":[42.821,41.958],"plato":[59.361,46.599],"most":[48.127,19.252],"zrak":[50.0,28.53],"ulaz":[63.208,48.493],"ulaz_donji":[64.113,44.652],"put_jug":[43.71,50.387],"obala":[49.676,24.128],"t1_zapad":[42.585,33.396],"t3_zapad":[37.813,38.472],"centar":[59.536,51.813],"zrak_rijeka":[52.16,15.644]},{"t1":[48.477,34.438],"t2":[46.089,37.466],"t3":[42.794,40.711],"plato":[58.477,48.23],"most":[52.511,19.296],"zrak":[50.0,28.53],"ulaz":[62.005,50.845],"ulaz_donji":[63.772,47.169],"put_jug":[42.124,49.064],"obala":[53.366,24.35],"t1_zapad":[44.403,32.357],"t3_zapad":[38.61,36.502],"centar":[57.551,53.448],"zrak_rijeka":[56.282,16.204]},{"t1":[49.967,34.312],"t2":[46.883,36.88],"t3":[42.985,39.493],"plato":[57.292,49.693],"most":[56.869,19.946],"zrak":[50.0,28.53],"ulaz":[60.353,52.971],"ulaz_donji":[62.969,49.636],"put_jug":[40.832,47.493],"obala":[57.013,25.112],"t1_zapad":[46.341,31.624],"t3_zapad":[39.705,34.723],"centar":[55.26,54.688],"zrak_rijeka":[60.333,17.318]},{"t1":[51.458,34.428],"t2":[47.759,36.436],"t3":[43.379,38.338],"plato":[55.839,50.924],"most":[61.159,21.209],"zrak":[50.0,28.53],"ulaz":[58.293,54.773],"ulaz_donji":[61.704,51.96],"put_jug":[39.869,45.74],"obala":[60.564,26.416],"t1_zapad":[48.357,31.207],"t3_zapad":[41.056,33.17],"centar":[52.748,55.47],"zrak_rijeka":[64.262,18.994]},{"t1":[52.915,34.783],"t2":[48.695,36.143],"t3":[43.961,37.277],"plato":[54.165,51.871],"most":[65.329,23.097],"zrak":[50.0,28.53],"ulaz":[55.893,56.162],"ulaz_donji":[59.998,54.043],"put_jug":[39.254,43.873],"obala":[63.965,28.266],"t1_zapad":[50.408,31.11],"t3_zapad":[42.62,31.87],"centar":[50.12,55.751],"zrak_rijeka":[68.009,21.243]},{"t1":[54.303,35.372],"t2":[49.664,36.008],"t3":[44.707,36.337],"plato":[52.331,52.491],"most":[69.32,25.628],"zrak":[50.0,28.53],"ulaz":[53.243,57.065],"ulaz_donji":[57.896,55.787],"put_jug":[38.99,41.961],"obala":[67.152,30.666],"t1_zapad":[52.449,31.334],"t3_zapad":[44.351,30.845],"centar":[47.487,55.517],"zrak_rijeka":[71.502,24.076]},{"t1":[55.587,36.185],"t2":[50.641,36.033],"t3":[45.595,35.538],"plato":[50.404,52.752],"most":[73.058,28.82],"zrak":[50.0,28.53],"ulaz":[50.453,57.432],"ulaz_donji":[55.468,57.106],"put_jug":[39.07,40.066],"obala":[70.052,33.614],"t1_zapad":[54.44,31.878],"t3_zapad":[46.207,30.109],"centar":[44.961,54.779],"zrak_rijeka":[74.655,27.502]},{"t1":[56.732,37.206],"t2":[51.603,36.218],"t3":[46.596,34.9],"plato":[48.462,52.644],"most":[76.454,32.689],"zrak":[50.0,28.53],"ulaz":[47.643,57.243],"ulaz_donji":[52.809,57.93],"put_jug":[39.472,38.244],"obala":[72.58,37.102],"t1_zapad":[56.336,32.733],"t3_zapad":[48.144,29.671],"centar":[42.645,53.578],"zrak_rijeka":[77.362,31.516]},{"t1":[57.706,38.416],"t2":[52.522,36.559],"t3":[47.685,34.435],"plato":[46.581,52.17],"most":[79.396,37.24],"zrak":[50.0,28.53],"ulaz":[44.936,56.508],"ulaz_donji":[50.028,58.214],"put_jug":[40.17,36.544],"obala":[74.637,41.105],"t1_zapad":[58.094,33.891],"t3_zapad":[50.12,29.537],"centar":[40.629,51.976],"zrak_rijeka":[79.502,36.098]},{"t1":[58.477,39.789],"t2":[53.376,37.049],"t3":[48.831,34.153],"plato":[44.832,51.355],"most":[81.751,42.46],"zrak":[50.0,28.53],"ulaz":[42.445,55.268],"ulaz_donji":[47.246,57.941],"put_jug":[41.13,35.007],"obala":[76.115,45.58],"t1_zapad":[59.668,35.334],"t3_zapad":[52.094,29.708],"centar":[38.981,50.051],"zrak_rijeka":[80.93,41.202]},{"t1":[59.015,41.293],"t2":[54.139,37.676],"t3":[50.007,34.059],"plato":[43.281,50.235],"most":[83.359,48.306],"zrak":[50.0,28.53],"ulaz":[40.267,53.589],"ulaz_donji":[44.583,57.128],"put_jug":[42.316,33.666],"obala":[76.895,50.452],"t1_zapad":[61.012,37.04],"t3_zapad":[54.023,30.183],"centar":[37.745,47.893],"zrak_rijeka":[81.491,46.739]},{"t1":[59.294,42.89],"t2":[54.791,38.426],"t3":[51.183,34.155],"plato":[41.98,48.862],"most":[84.043,54.687],"zrak":[50.0,28.53],"ulaz":[38.478,51.557],"ulaz_donji":[42.15,55.818],"put_jug":[43.691,32.546],"obala":[76.858,55.608],"t1_zapad":[62.081,38.979],"t3_zapad":[55.866,30.954],"centar":[36.945,45.591],"zrak_rijeka":[81.028,52.569]},{"t1":[59.295,44.536],"t2":[55.31,39.281],"t3":[52.329,34.439],"plato":[40.968,47.293],"most":[83.619,61.448],"zrak":[50.0,28.53],"ulaz":[37.128,49.267],"ulaz_donji":[40.04,54.081],"put_jug":[45.215,31.666],"obala":[75.895,60.888],"t1_zapad":[62.831,41.111],"t3_zapad":[57.58,32.014],"centar":[36.582,43.232],"zrak_rijeka":[79.397,58.488]},{"t1":[59.005,46.18],"t2":[55.678,40.219],"t3":[53.417,34.907],"plato":[40.268,45.591],"most":[81.913,68.355],"zrak":[50.0,28.53],"ulaz":[36.242,46.817],"ulaz_donji":[38.325,52.004],"put_jug":[46.849,31.042],"obala":[73.924,66.083],"t1_zapad":[63.22,43.387],"t3_zapad":[59.12,33.345],"centar":[36.643,40.897],"zrak_rijeka":[76.498,64.225]},{"t1":[58.422,47.768],"t2":[55.881,41.215],"t3":[54.417,35.547],"plato":[39.891,43.818],"most":[78.798,75.087],"zrak":[50.0,28.53],"ulaz":[35.823,44.303],"ulaz_donji":[37.051,49.684],"put_jug":[48.554,30.682],"obala":[70.914,70.94],"t1_zapad":[63.214,45.744],"t3_zapad":[60.442,34.927],"centar":[37.099,38.656],"zrak_rijeka":[72.309,69.449]},{"t1":[57.552,49.243],"t2":[55.908,42.24],"t3":[55.303,36.347],"plato":[39.834,42.036],"most":[74.232,81.241],"zrak":[50.0,28.53],"ulaz":[35.854,41.81],"ulaz_donji":[36.239,47.219],"put_jug":[50.291,30.592],"obala":[66.9,75.175],"t1_zapad":[62.788,48.113],"t3_zapad":[61.504,36.731],"centar":[37.914,36.565],"zrak_rijeka":[66.913,73.799]},{"t1":[56.416,50.549],"t2":[55.753,43.263],"t3":[56.047,37.29],"plato":[40.084,40.299],"most":[68.297,86.371],"zrak":[50.0,28.53],"ulaz":[36.306,39.415],"ulaz_donji":[35.89,44.702],"put_jug":[52.022,30.772],"obala":[62.008,78.5],"t1_zapad":[61.928,50.41],"t3_zapad":[62.261,38.722],"centar":[39.045,34.675],"zrak_rijeka":[60.523,76.924]},{"t1":[55.047,51.631],"t2":[55.416,44.252],"t3":[56.627,38.352],"plato":[40.619,38.656],"most":[61.234,90.037],"zrak":[50.0,28.53],"ulaz":[37.138,37.179],"ulaz_donji":[35.984,42.218],"put_jug":[53.707,31.222],"obala":[56.452,80.664],"t1_zapad":[60.643,52.548],"t3_zapad":[62.675,40.851],"centar":[40.446,33.02],"zrak_rijeka":[53.48,78.546]},{"t1":[53.489,52.444],"t2":[54.904,45.174],"t3":[57.019,39.508],"plato":[41.412,37.149],"most":[53.434,91.891],"zrak":[50.0,28.53],"ulaz":[38.306,35.153],"ulaz_donji":[36.491,39.84],"put_jug":[55.309,31.932],"obala":[50.526,81.49],"t1_zapad":[58.956,54.437],"t3_zapad":[62.713,43.063],"centar":[42.072,31.632],"zrak_rijeka":[46.213,78.51]},{"t1":[51.799,52.95],"t2":[54.228,45.996],"t3":[57.207,40.727],"plato":[42.43,35.812],"most":[45.403,91.744],"zrak":[50.0,28.53],"ulaz":[39.761,33.377],"ulaz_donji":[37.37,37.63],"put_jug":[56.787,32.894],"obala":[44.569,80.909],"t1_zapad":[56.917,55.988],"t3_zapad":[62.35,45.291],"centar":[43.875,30.529],"zrak_rijeka":[39.189,76.82]},{"t1":[50.039,53.126],"t2":[53.409,46.688],"t3":[57.177,41.973],"plato":[43.64,34.673],"most":[37.681,89.609],"zrak":[50.0,28.53],"ulaz":[41.454,31.881],"ulaz_donji":[38.576,35.637],"put_jug":[58.103,34.091],"obala":[38.925,78.969],"t1_zapad":[54.596,57.125],"t3_zapad":[61.573,47.46],"centar":[45.812,29.728],"zrak_rijeka":[32.836,73.636]},{"t1":[48.278,52.965],"t2":[52.472,47.224],"t3":[56.924,43.209],"plato":[45.005,33.754],"most":[30.761,85.705],"zrak":[50.0,28.53],"ulaz":[43.336,30.685],"ulaz_donji":[40.06,33.899],"put_jug":[59.218,35.501],"obala":[33.899,75.831],"t1_zapad":[52.083,57.79],"t3_zapad":[60.388,49.488],"centar":[47.836,29.238],"zrak_rijeka":[27.487,69.242]},{"t1":[46.583,52.473],"t2":[51.449,47.583],"t3":[56.448,44.394],"plato":[46.489,33.071],"most":[25.015,80.398],"zrak":[50.0,28.53],"ulaz":[45.359,29.806],"ulaz_donji":[41.774,32.443],"put_jug":[60.095,37.096],"obala":[29.72,71.736],"t1_zapad":[49.482,57.946],"t3_zapad":[58.817,51.291],"centar":[49.906,29.064],"zrak_rijeka":[23.352,63.989]},{"t1":[45.018,51.673],"t2":[50.374,47.75],"t3":[55.757,45.486],"plato":[48.054,32.635],"most":[20.657,74.132],"zrak":[50.0,28.53],"ulaz":[47.479,29.253],"ulaz_donji":[43.668,31.292],"put_jug":[60.697,38.841],"obala":[26.528,66.967],"t1_zapad":[46.902,57.586],"t3_zapad":[56.905,52.787],"centar":[51.977,29.209],"zrak_rijeka":[20.509,58.238]},{"t1":[43.639,50.601],"t2":[49.286,47.719],"t3":[54.87,46.446],"plato":[49.664,32.454],"most":[17.753,67.352],"zrak":[50.0,28.53],"ulaz":[49.65,29.032],"ulaz_donji":[45.698,30.46],"obala":[24.376,61.811],"t1_zapad":[44.454,56.727],"t3_zapad":[54.715,53.905],"centar":[54.008,29.671],"zrak_rijeka":[18.93,52.318]},{"t1":[42.492,49.305],"t2":[48.224,47.491],"t3":[53.812,47.237],"plato":[51.281,32.529],"most":[16.243,60.448],"zrak":[50.0,28.53],"ulaz":[51.827,29.146],"ulaz_donji":[47.816,29.956],"obala":[23.241,56.53],"t1_zapad":[42.235,55.417],"t3_zapad":[52.33,54.589],"centar":[55.954,30.444],"zrak_rijeka":[18.513,46.497]},{"t1":[41.611,47.836],"t2":[47.224,47.075],"t3":[52.618,47.826],"plato":[52.869,32.86],"most":[15.992,53.73],"zrak":[50.0,28.53],"ulaz":[53.968,29.593],"ulaz_donji":[49.978,29.785],"obala":[23.049,51.339],"t1_zapad":[40.329,53.723],"t3_zapad":[49.849,54.801],"centar":[57.771,31.52],"zrak_rijeka":[19.115,40.976]},{"t1":[41.014,46.251],"t2":[46.321,46.488],"t3":[51.329,48.189],"plato":[54.391,33.441],"most":[16.822,47.419],"zrak":[50.0,28.53],"ulaz":[56.028,30.368],"ulaz_donji":[52.141,29.949],"put_jug":[59.848,46.342],"obala":[23.694,46.408],"t1_zapad":[38.797,51.724],"t3_zapad":[47.373,54.53],"centar":[59.415,32.883],"zrak_rijeka":[20.576,35.893]},{"t1":[40.712,44.609],"t2":[45.544,45.752],"t3":[49.992,48.31],"plato":[55.81,34.264],"most":[18.55,41.66],"zrak":[50.0,28.53],"ulaz":[57.96,31.463],"ulaz_donji":[54.261,30.447],"put_jug":[58.772,48.042],"obala":[25.058,41.857],"t1_zapad":[37.679,49.512],"t3_zapad":[45.008,53.792],"centar":[60.839,34.514],"zrak_rijeka":[22.742,31.333]},{"t1":[40.7,42.962],"t2":[44.918,44.895],"t3":[48.654,48.186],"plato":[57.089,35.314],"most":[20.999,36.535],"zrak":[50.0,28.53],"ulaz":[59.719,32.865],"ulaz_donji":[56.292,31.273],"put_jug":[57.377,49.537],"obala":[27.023,37.767],"t1_zapad":[36.992,47.176],"t3_zapad":[42.847,52.625],"centar":[61.996,36.385],"zrak_rijeka":[25.471,27.344]},{"t1":[40.967,41.362],"t2":[44.459,43.949],"t3":[47.366,47.82],"plato":[58.191,36.572],"most":[24.015,32.083],"zrak":[50.0,28.53],"ulaz":[61.255,34.554],"ulaz_donji":[58.19,32.418],"put_jug":[55.703,50.763],"obala":[29.475,34.187],"t1_zapad":[36.734,44.803],"t3_zapad":[40.973,51.087],"centar":[62.841,38.459],"zrak_rijeka":[28.64,23.944]},{"t1":[41.494,39.853],"t2":[44.179,42.945],"t3":[46.174,47.228],"plato":[59.082,38.012],"most":[27.467,28.314],"zrak":[50.0,28.53],"ulaz":[62.521,36.504],"ulaz_donji":[59.908,33.867],"obala":[32.316,31.143],"t1_zapad":[36.889,42.47],"centar":[63.331,40.689],"zrak_rijeka":[32.146,21.135]}]}},"panorame":{"mapa":"360/"},"tocke":[{"id":"t1","ime":"Terasa 1 (donja)","kratko":"Terasa 1","usko":"T1","xyz":[-56.6,33.2,-4.8],"smjer":-38.3,"nagib":-0.05},{"id":"t2","ime":"Terasa 2 (srednja)","kratko":"Terasa 2","usko":"T2","xyz":[-41.4,-2.0,1.7],"smjer":-35.4,"nagib":-0.05},{"id":"t3","ime":"Terasa 3 (gornja)","kratko":"Terasa 3","usko":"T3","xyz":[-32.8,-38.2,5.7],"smjer":-31.9,"nagib":-0.05},{"id":"plato","ime":"Plato","kratko":"Plato","usko":"Plato","xyz":[69.7,14.1,1.2],"smjer":-57.5,"nagib":-0.05},{"id":"most","ime":"Most","kratko":"Most","usko":"Most","xyz":[-160.0,167.8,-14.3],"smjer":136.4,"nagib":-0.05},{"id":"zrak","ime":"Iz zraka","kratko":"Iz zraka","usko":"Zrak","xyz":[0.0,0.0,60.0],"smjer":-44.5,"nagib":-0.55},{"id":"ulaz","ime":"Glavni ulaz","kratko":"Glavni ulaz","usko":"Ulaz","xyz":[97.0,18.8,2.3],"smjer":-101.0,"nagib":-0.05},{"id":"ulaz_donji","ime":"Donji ulaz","kratko":"Donji ulaz","usko":"D. ulaz","xyz":[85.8,48.5,-1.3],"smjer":-119.5,"nagib":-0.05},{"id":"put_jug","ime":"Južni put","kratko":"Južni put","usko":"Jug","xyz":[10.2,-75.8,7.2],"smjer":-7.7,"nagib":-0.05},{"id":"obala","ime":"Obala rijeke","kratko":"Obala","usko":"Obala","xyz":[-121.3,143.3,-19.8],"smjer":139.8,"nagib":-0.05},{"id":"t1_zapad","ime":"Terasa 1, zapadni kraj","kratko":"Terasa 1 zapad","usko":"T1 z","xyz":[-90.8,20.3,-4.8],"smjer":-24.9,"nagib":-0.05},{"id":"t3_zapad","ime":"Terasa 3, zapadni kraj","kratko":"Terasa 3 zapad","usko":"T3 z","xyz":[-77.6,-42.6,5.7],"smjer":-21.0,"nagib":-0.05},{"id":"centar","ime":"Mjesto centra","kratko":"Mjesto centra","usko":"Centar","xyz":[91.8,-16.5,5.3],"smjer":-54.9,"nagib":-0.05},{"id":"zrak_rijeka","ime":"Iz zraka nisko nad rijekom","kratko":"Nad rijekom","usko":"Rijeka","xyz":[-117.6,173.3,16.1],"smjer":145.8,"nagib":-0.45},{"id":"zrak_visoko","ime":"Iz zraka visoko","kratko":"Visoko","usko":"Visoko","xyz":[0.0,0.0,200.0],"smjer":-44.5,"nagib":-0.95}],"izvori":["Ortofoto: Državna geodetska uprava, DOF5 2024, prerađeno (Otvorena dozvola)","© OpenStreetMap contributors (ODbL)","Copernicus DEM GLO-30 © DLR e.V. 2010-2014 i © Airbus Defence and Space GmbH 2014-2018, COPERNICUS (EU, ESA)","Nebo i teksture: Poly Haven (CC0)","Stabla: vlastiti modeli (Sapling Tree Gen)"],"slike":[{"ime":"kadar-1.jpg","oznaka":"K1","opis":"Visoko s juga","alt":"Kadar 1: pogled visoko s juga na zemljište s terasama i okolicu"},{"ime":"kadar-2.jpg","oznaka":"K2","opis":"Odozgo, 600 m","alt":"Kadar 2: pogled odozgo s visine 600 m"},{"ime":"kadar-3.jpg","oznaka":"K3","opis":"Sa sjevera, preko rijeke","alt":"Kadar 3: pogled sa sjevera preko rijeke prema terasama"},{"ime":"kadar-4.jpg","oznaka":"K4","opis":"S mosta","alt":"Kadar 4: pogled s mosta"},{"ime":"kadar-5.jpg","oznaka":"K5","opis":"S gornje terase","alt":"Kadar 5: pogled s gornje terase"}],"px":{"orbit":{"mobitel":[1152,648],"zaslon":[2560,1440],"zum":[7680,4320]},"pano":{"mobitel":[2048,1024],"osnovna":[4096,2048],"zum":[8192,4096]}},"zum":{"detalji_iznad":1.25,"najmanje_najvise":2.0,"mirovanje_ms":250},"mobitel_ispod":1100};
+const $ = s => document.querySelector(s);
+const ROOT = document.documentElement;
+const TOUCH = matchMedia('(hover: none), (pointer: coarse)').matches;
+const MALO_KRETANJA = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MOB = innerWidth < D.mobitel_ispod;               // odlučuje se jednom: mobitel nikad ne učitava slike u 8K
+const OSN = MOB ? 'm/' : '', DET_MAPA = MOB ? '' : '8k/';
+const DET_PX = MOB ? D.px.orbit.zaslon[0] : D.px.orbit.zum[0];
+const ZP = D.zum.detalji_iznad;
+const OMJER = 16 / 9;                                     // orbit i slike; slika se obrezuje da ispuni prozor (object-fit: cover)
+const T = { detaljaUcitano: 0 };                          // brojila za provjere (samo čitanje)
+
+// obrezana slika: veličina i pomak slike 16 : 9 koja pokriva područje W × H (kao object-fit: cover, sredina)
+function pokrov(W, H, cijela) { let iw = W, ih = W / OMJER; if (cijela ? ih > H : ih < H) { ih = H; iw = H * OMJER; } return { iw, ih, ox: (W - iw) / 2, oy: (H - ih) / 2 }; }   // cijela: bez obrezivanja (Slike)
+
+// ---------- raspored: preko cijelog prozora, ili (mobitel uspravno) slika gore i popisi ispod; gumb za cijeli zaslon
+const mqUspravno = matchMedia('(orientation: portrait) and (max-width: 899px)');
+let cijeli = false, praviCijeli = false;
+function raspored() {
+  const usp = mqUspravno.matches && !cijeli;
+  ROOT.classList.toggle('uspravno', usp); ROOT.classList.toggle('preko', !usp);
+  const traka = $('#traka');
+  if (usp && traka.parentNode !== $('#ispod-mjesto')) $('#ispod-mjesto').appendChild(traka);
+  if (!usp && traka.parentNode !== $('#dno')) $('#dno').insertBefore(traka, $('#napomena'));
+  const g = $('#cijeli'); g.hidden = !(usp || cijeli);
+  g.setAttribute('aria-pressed', String(cijeli)); g.setAttribute('aria-label', cijeli ? 'Izađi iz cijelog zaslona' : 'Cijeli zaslon');
+  g.querySelector('.cz-na').style.display = cijeli ? 'none' : ''; g.querySelector('.cz-van').style.display = cijeli ? '' : 'none';
+  mjeriDno();
+  dispatchEvent(new Event('resize'));
+}
+function mjeriDno() { kontrolePromjena(); const h = $('#dno').offsetHeight; $('#pozornica').style.setProperty('--dno', h + 'px'); }
+$('#cijeli').addEventListener('click', async () => {
+  cijeli = !cijeli;
+  if (cijeli && ROOT.requestFullscreen && !document.fullscreenElement) { try { await ROOT.requestFullscreen({ navigationUI: 'hide' }); praviCijeli = true; } catch (e) { praviCijeli = false; } }
+  if (!cijeli && document.fullscreenElement) { praviCijeli = false; document.exitFullscreen().catch(() => 0); }
+  if (cijeli) scrollTo(0, 0);
+  raspored();
+});
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && praviCijeli) { praviCijeli = false; cijeli = false; raspored(); } });
+(mqUspravno.addEventListener ? mqUspravno.addEventListener('change', raspored) : mqUspravno.addListener(raspored));
+if (window.ResizeObserver) new ResizeObserver(() => { mjeriDno(); crtajOznakeUskoro(); }).observe($('#dno'));
+raspored();
+
+// ---------- mirovanje: nakon 3 s bez miša, dodira ili tipke kontrole se povuku; napomena ostaje
+let mirT = 0;
+function budi() { ROOT.classList.remove('mirno'); clearTimeout(mirT); mirT = setTimeout(() => ROOT.classList.add('mirno'), 3000); }
+for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, budi, { passive: true });
+budi();
+
+// ---------- izvori
+$('#izvori-popis').innerHTML = D.izvori.map(t => '<li>' + t + '</li>').join('');
+$('#izvori-gumb').addEventListener('click', () => $('#izvori').showModal());
+
+// ---------- detalji: u memoriji je najviše jedna slika u 8K (na mobitelu 2560 × 1440) za cijelu stranicu
+const DET = { el: null, kljuc: null, z: null, t: 0, spreman: false };
+function oslobodi() {
+  clearTimeout(DET.t); DET.t = 0;
+  if (DET.el) { DET.el.onload = DET.el.onerror = null; DET.el.removeAttribute('src'); DET.el.remove(); }
+  if (DET.z) DET.z.znacka.classList.remove('on');
+  DET.el = null; DET.kljuc = null; DET.z = null; DET.spreman = false;
+}
+function trebaDetalj(z, kasnjenje) {
+  if (z.s <= ZP) return;
+  const k = z.o.detalj();
+  if (!k || (DET.kljuc === k && DET.z === z)) return;
+  oslobodi();
+  DET.z = z; DET.kljuc = k;
+  DET.t = setTimeout(() => {
+    DET.t = 0;
+    const im = new Image(); im.className = 'detalj'; im.alt = ''; im.decoding = 'async'; im.draggable = false;
+    DET.el = im; z.sloj.appendChild(im); z.znacka.classList.add('on');
+    im.onload = () => (im.decode ? im.decode() : Promise.resolve()).catch(() => 0).then(() => {
+      if (DET.el !== im) return; im.classList.add('on'); DET.spreman = true; T.detaljaUcitano++; z.znacka.classList.remove('on'); });
+    im.onerror = () => { if (DET.el === im) z.znacka.classList.remove('on'); };
+    im.src = k;
+  }, kasnjenje);
+}
+
+// ---------- zum (okretanje i slike): uvećanje s, pomak tx, ty u pikselima sloja
+function Zum(el, sloj, znacka, o) {
+  const z = { el, sloj, znacka, o, s: 1, tx: 0, ty: 0, pomaknuto: false };
+  z.maxS = () => Math.max(D.zum.najmanje_najvise, DET_PX / (pokrov(Math.max(el.clientWidth, 1), Math.max(el.clientHeight, 1), o.cijela).iw * (devicePixelRatio || 1)));   // 1:1 na zaslonu
+  function stegni() { const W = el.clientWidth, H = el.clientHeight;
+    z.tx = Math.min(0, Math.max(W - W * z.s, z.tx)); z.ty = Math.min(0, Math.max(H - H * z.s, z.ty)); }
+  z.primijeni = () => {
+    stegni();
+    sloj.style.transform = 'translate3d(' + z.tx.toFixed(2) + 'px,' + z.ty.toFixed(2) + 'px,0) scale(' + z.s.toFixed(4) + ')';
+    el.classList.toggle('uvecano', z.s > 1.001);
+    const g = el.querySelectorAll('.zum-gumbi button'); g[1].disabled = z.s >= z.maxS() - 1e-3; g[0].disabled = z.s <= 1.001;
+    if (o.promjena) o.promjena();
+    trebaDetalj(z, 0);
+  };
+  z.na = (s2, cx, cy) => { s2 = Math.max(1, Math.min(z.maxS(), s2)); if (cx === undefined) { cx = el.clientWidth / 2; cy = el.clientHeight / 2; }
+    z.tx = cx - (cx - z.tx) * s2 / z.s; z.ty = cy - (cy - z.ty) * s2 / z.s; z.s = s2; z.primijeni(); };
+  z.vrati = () => { z.s = 1; z.tx = z.ty = 0; z.primijeni(); };
+  z.novaSlika = () => { if (DET.z === z) oslobodi(); trebaDetalj(z, D.zum.mirovanje_ms); };   // novi kadar: stari detalj odmah van, novi nakon mirovanja
+  el.querySelector('[data-zum="+"]').addEventListener('click', e => { e.stopPropagation(); z.na(z.s * 1.6); });
+  el.querySelector('[data-zum="-"]').addEventListener('click', e => { e.stopPropagation(); z.na(z.s / 1.6); });
+  el.addEventListener('wheel', e => {
+    if (e.target.closest('.kontrola')) return;
+    if (e.deltaY > 0 && z.s <= 1.001 && ROOT.classList.contains('uspravno')) return;   // uspravni mobitel: stranica se pomiče kao inače
+    e.preventDefault(); const r = el.getBoundingClientRect();
+    z.na(z.s * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0022)), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+  el.addEventListener('dblclick', e => { if (e.target.closest('.kontrola,.oznaka')) return; z.vrati(); });
+  const pts = new Map(); let mod = null, pinch = null, tap = { t: 0, x: 0, y: 0 };
+  el.addEventListener('pointerdown', e => {
+    if (e.target.closest('.kontrola')) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (!e.target.closest('.oznaka')) ugasiAktivnu();
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
+    if (pts.size === 1) { mod = null; z.pomaknuto = false; }
+    if (pts.size === 2) { const [a, b] = [...pts.values()], r = el.getBoundingClientRect();
+      pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y), s0: z.s, mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top }; mod = 'pinch'; z.pomaknuto = true;
+      for (const id of pts.keys()) try { el.setPointerCapture(id); } catch (x) { } }
+  });
+  el.addEventListener('pointermove', e => {
+    const p = pts.get(e.pointerId); if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    if (mod === 'pinch') {
+      p.x = e.clientX; p.y = e.clientY;
+      if (pts.size === 2) { const [a, b] = [...pts.values()], r = el.getBoundingClientRect(), mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+        z.tx += mx - pinch.mx; z.ty += my - pinch.my; pinch.mx = mx; pinch.my = my;
+        z.na(pinch.s0 * Math.hypot(a.x - b.x, a.y - b.y) / Math.max(1, pinch.d0), mx, my); }
+      return;
+    }
+    if (pts.size !== 1) return;
+    const ux = e.clientX - p.x0, uy = e.clientY - p.y0;
+    if (mod === null) {
+      if (z.s > 1.001) { if (Math.abs(ux) + Math.abs(uy) > 3) { mod = 'pomak'; z.pomaknuto = true; el.classList.add('vuce'); try { el.setPointerCapture(e.pointerId); } catch (x) { } } }
+      else if (o.okret && Math.abs(ux) > 6 && Math.abs(ux) > Math.abs(uy)) { mod = 'okret'; z.pomaknuto = true; el.classList.add('vuce'); try { el.setPointerCapture(e.pointerId); } catch (x) { } o.pocetak && o.pocetak(); }
+      else if (Math.abs(uy) > 10) { mod = 'nista'; }
+    }
+    if (mod === 'pomak') { z.tx += dx; z.ty += dy; z.primijeni(); }
+    else if (mod === 'okret') o.okret(dx);
+    p.x = e.clientX; p.y = e.clientY;
+  });
+  const kraj = e => {
+    const p = pts.get(e.pointerId); if (!p) return; pts.delete(e.pointerId);
+    if (e.type === 'pointerup' && e.pointerType !== 'mouse' && mod === null) {   // dvostruki dodir vraća na cijelu sliku
+      const sad = performance.now();
+      if (sad - tap.t < 320 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 30 && !e.target.closest('.oznaka')) { tap.t = 0; z.vrati(); }
+      else tap = { t: sad, x: e.clientX, y: e.clientY };
+    }
+    if (pts.size === 1 && mod === 'pinch') { const q = [...pts.values()][0]; q.x0 = q.x; q.y0 = q.y; mod = 'pomak'; }
+    if (!pts.size) { el.classList.remove('vuce'); mod = null; setTimeout(() => { z.pomaknuto = false; }, 0); }
+  };
+  el.addEventListener('pointerup', kraj); el.addEventListener('pointercancel', kraj);
+  addEventListener('resize', () => { z.s = Math.min(z.s, z.maxS()); z.primijeni(); });
+  return z;
+}
+
+// ---------- točke: naziv uz točku; na računalu gdje stane (ostali na prelazak mišem), na dodir prvi dodir pokaže naziv, drugi otvara pogled
+function ugasiAktivnu() { const a = document.querySelectorAll('.oznaka.aktivna'); if (!a.length) return; a.forEach(b => b.classList.remove('aktivna')); crtajOznakeUskoro(); pano.osvjezi(); }
+function klikNaOznaku(b, pomaknuto) {
+  if (!b || pomaknuto) return;
+  if (TOUCH && !b.classList.contains('aktivna')) {
+    document.querySelectorAll('.oznaka.aktivna').forEach(q => q.classList.remove('aktivna'));
+    b.classList.add('aktivna'); crtajOznakeUskoro(); pano.osvjezi(); return;
+  }
+  b.classList.remove('aktivna'); otvoriPano(b.dataset.t);
+}
+function istakni(id, on) {
+  document.querySelectorAll('.oznaka[data-t="' + id + '"], #tocke button[data-t="' + id + '"]').forEach(e => e.classList.toggle('istaknuta', on));
+  if (TOUCH) { crtajOznakeUskoro(); pano.osvjezi(); }
+}
+for (const sel of ['#oznake-orbit', '#oznake-pano', '#tocke']) {
+  const el = $(sel);
+  el.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const b = e.target.closest('[data-t]'); if (b) istakni(b.dataset.t, true); });
+  el.addEventListener('pointerout', e => { if (e.pointerType !== 'mouse') return; const b = e.target.closest('[data-t]'); if (b && !b.contains(e.relatedTarget)) istakni(b.dataset.t, false); });
+  el.addEventListener('focusin', e => { const b = e.target.closest('[data-t]'); if (b) istakni(b.dataset.t, true); });
+  el.addEventListener('focusout', e => { const b = e.target.closest('[data-t]'); if (b) istakni(b.dataset.t, false); });
+}
+// mjere se pamte: natpisi po tekstu, kontrole dok se raspored ne promijeni (bez prisilnog računanja rasporeda u svakom kadru)
+const mjereNatpisa = new Map();
+var kontroleVer = 0;   // var: koristi se već pri prvom rasporedu (mjeriDno), prije ove crte
+function kontrolePromjena() { kontroleVer++; }
+addEventListener('resize', () => { mjereNatpisa.clear(); kontrolePromjena(); });
+function mjeraNatpisa(b) {
+  const s = b.querySelector('span'), k = s.textContent; let m = mjereNatpisa.get(k);
+  if (!m) { const bez = b.classList.contains('bez-natpisa'); if (bez) b.classList.remove('bez-natpisa'); m = [s.offsetWidth, s.offsetHeight]; if (bez) b.classList.add('bez-natpisa'); if (m[0]) mjereNatpisa.set(k, m); }
+  return m;
+}
+const kontroleZa = new Map();
+function kontroleSloja(oz) { const c = kontroleZa.get(oz); if (c && c.ver === kontroleVer) return c.r; const r = okvirKontrola(oz.getBoundingClientRect()); kontroleZa.set(oz, { ver: kontroleVer, r }); return r; }
+function okvirKontrola(R0) {
+  // pravokutnici vidljivih kontrola preko slike (relativno prema sloju oznaka); natpisi ne idu preko njih
+  return [...document.querySelectorAll('#pozornica .vrh .ploca, #pozornica .vrh .gumb, #dno > *, .sloj.on .zum-gumbi, .sloj.on .strelica, #cijeli, .uputa:not(.skriveno)')]
+    .filter(e => e.offsetParent !== null || getComputedStyle(e).position === 'fixed').map(e => { const q = e.getBoundingClientRect();
+      return { l: q.left - R0.left - 4, r: q.right - R0.left + 4, t: q.top - R0.top - 4, d: q.bottom - R0.top + 4 }; }).filter(q => q.r > q.l);
+}
+function rasporedi(gumbi, W, H, kontrole) {
+  // točka ostaje na mjestu; natpis dobiva prvi slobodan položaj (desno, lijevo, iznad, ispod, dijagonale);
+  // ako slobodnog nema, natpis se pokaže tek na prelazak mišem (na dodir: na prvi dodir)
+  const zauzeto = gumbi.map(g => ({ l: g.x - 11, r: g.x + 11, t: g.y - 11, d: g.y + 11 })).concat(kontrole);
+  for (const g of gumbi) {
+    const vidljiv = !TOUCH || g.b.classList.contains('aktivna') || g.b.classList.contains('istaknuta');
+    let w = g.w, h = g.h; if (!w) [w, h] = mjeraNatpisa(g.b);
+    g.b.classList.remove('bez-natpisa');
+    const k = [[16 + w / 2, 0], [-(16 + w / 2), 0], [0, -(16 + h / 2)], [0, 16 + h / 2],
+               [10 + w / 2, -(12 + h / 2)], [-(10 + w / 2), -(12 + h / 2)], [10 + w / 2, 12 + h / 2], [-(10 + w / 2), 12 + h / 2]];
+    let izbor = null;
+    for (const [dx, dy] of k) {
+      const R = { l: g.x + dx - w / 2 - 2, r: g.x + dx + w / 2 + 2, t: g.y + dy - h / 2 - 2, d: g.y + dy + h / 2 + 2 };
+      if (R.l < 1 || R.r > W - 1 || R.t < 1 || R.d > H - 1) continue;
+      if (zauzeto.some(q => R.l < q.r && q.l < R.r && R.t < q.d && q.t < R.d)) continue;
+      izbor = [dx, dy, R]; break;
+    }
+    if (!izbor) {   // bez slobodnog mjesta: natpis na prelazak mišem, na strani prema sredini
+      const dx = g.x > W / 2 ? -(16 + w / 2) : 16 + w / 2;
+      g.b.style.setProperty('--dx', dx + 'px'); g.b.style.setProperty('--dy', '0px'); g.b.classList.add('bez-natpisa'); continue;
+    }
+    const [dx, dy, R] = izbor;
+    g.b.style.setProperty('--dx', dx + 'px'); g.b.style.setProperty('--dy', dy + 'px');
+    if (vidljiv) zauzeto.push(R); else g.b.classList.add('bez-natpisa');
+  }
+}
+
+// ---------- prikazi
+const PRIKAZI = { orbit: $('#k-orbit'), pano: $('#k-pano'), slike: $('#k-slike') };
+let prikaz = 'orbit', panoId = null;
+const UPUTE = {
+  orbit: TOUCH ? 'Povuci prstom za okretanje · dva prsta za zum · dodirni točku' : 'Povuci za okretanje · kotačić za zum · klikni točku za 360',
+  pano: TOUCH ? 'Povuci prstom za gledanje uokolo' : 'Povuci za gledanje uokolo · kotačić za zum',
+};
+let uputaT = 0;
+function uputa(p) { const u = $('#uputa'); clearTimeout(uputaT); if (!UPUTE[p] || uputa[p]) { u.classList.add('skriveno'); return; }
+  u.textContent = UPUTE[p]; u.classList.remove('skriveno'); kontrolePromjena(); uputaT = setTimeout(() => skriUputu(), 6000); }
+function skriUputu() { kontrolePromjena(); $('#uputa').classList.add('skriveno'); uputa[prikaz] = true; clearTimeout(uputaT); crtajOznakeUskoro(); }
+function pokazi(p) {
+  if (p !== prikaz) { oslobodi(); zO.vrati(); zS.vrati(); ugasiAktivnu(); }
+  prikaz = p;
+  for (const [k, b] of Object.entries(PRIKAZI)) b.setAttribute('aria-selected', String(k === p));
+  for (const k of ['orbit', 'pano', 'slike']) $('#' + k).classList.toggle('on', k === p);
+  $('#tocke').hidden = p === 'slike';
+  $('#popis-slika').hidden = p !== 'slike';
+  $('#ispod-naslov').textContent = p === 'slike' ? 'Slike' : 'Pogledi 360';
+  $('#izbor-orbita').hidden = p !== 'orbit';
+  if (p === 'slike') pokaziSliku(slikaI);
+  if (p === 'pano') { if (!panoId) otvoriPano(D.tocke[0].id); else pano.start(); } else pano.stop();
+  uputa(p);
+  oznaciGumbe(); mjeriDno(); rubTrake(); crtajOznakeUskoro();
+}
+PRIKAZI.orbit.addEventListener('click', () => pokazi('orbit'));
+PRIKAZI.pano.addEventListener('click', () => pokazi('pano'));
+PRIKAZI.slike.addEventListener('click', () => pokazi('slike'));
+$('#pozornica').querySelector('[role=tablist]').addEventListener('keydown', e => {   // strelice među karticama
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.stopPropagation(); e.preventDefault();
+  const red = ['orbit', 'pano', 'slike'], i = (red.indexOf(prikaz) + (e.key === 'ArrowRight' ? 1 : 2)) % 3; pokazi(red[i]); PRIKAZI[red[i]].focus();
+});
+
+// ---------- traka: pogledi 360
+$('#tocke').innerHTML = D.tocke.map(t => '<li><button type="button" class="gumb" data-t="' + t.id + '">' + t.ime + '</button></li>').join('');
+$('#tocke').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b) otvoriPano(b.dataset.t); });
+function rubTrake() { const t = $('#traka'), pre = ROOT.classList.contains('preko') && t.scrollWidth > t.clientWidth + 1;
+  t.classList.toggle('dalje-l', pre && t.scrollLeft > 2); t.classList.toggle('dalje-d', pre && t.scrollLeft < t.scrollWidth - t.clientWidth - 2); }
+$('#traka').addEventListener('scroll', rubTrake, { passive: true }); addEventListener('resize', rubTrake);
+$('#traka').addEventListener('wheel', e => { const t = $('#traka'); if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && t.scrollWidth > t.clientWidth) { t.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+function oznaciGumbe() {
+  document.querySelectorAll('#tocke button').forEach(b => {
+    const on = prikaz === 'pano' && b.dataset.t === panoId; b.setAttribute('aria-current', String(on));
+    if (on && ROOT.classList.contains('preko')) { const tr = $('#traka'), q = b.getBoundingClientRect(), r = tr.getBoundingClientRect();
+      if (q.left < r.left || q.right > r.right) tr.scrollLeft += (q.left + q.right) / 2 - (r.left + r.right) / 2; }
+  });
+}
+
+// ---------- orbit (dva orbita, isti kut pri promjeni)
+const orbitEl = $('#orbit'), orbitSloj = $('#orbit-sloj');
+const O = {};
+for (const ime of ['blizu', 'daleko']) {
+  const d = D.orbite[ime], o = O[ime] = { ime, d, N: d.kadrova, slike: [], ucitane: new Set(), red: false };
+  for (let k = 0; k < o.N; k++) { const im = document.createElement('img'); im.alt = ''; im.decoding = 'async'; im.draggable = false; im.width = 2560; im.height = 1440;
+    orbitSloj.appendChild(im); o.slike.push(im); }
+}
+let orb = O.blizu, kadar = 0;
+const ime2 = k => 'orb_' + String(k).padStart(2, '0') + '.jpg';
+function spremna(o, k) { const im = o.slike[k]; return o.ucitane.has(k) && im.complete && im.naturalWidth > 0; }
+function ucitaj(o, k, prvo) {
+  const im = o.slike[k]; if (im.getAttribute('src')) return im._p;
+  if (prvo) im.fetchPriority = 'high';
+  im._p = new Promise(ok => { im.onload = () => { (im.decode ? im.decode() : Promise.resolve()).catch(() => 0).then(() => { o.ucitane.add(k); napredak(); ok(); }); }; im.onerror = () => ok(); });
+  im.src = o.d.mapa + OSN + ime2(k); return im._p;
+}
+function unaprijed(o, od) {          // ostali kadrovi redom po udaljenosti od trenutnog, četiri istodobno
+  if (o.red) return; o.red = true;
+  const red = []; for (let d = 1; d <= o.N / 2; d++) { red.push((od + d) % o.N); if (o.N - d !== d) red.push((od - d + o.N) % o.N); }
+  let i = 0; const dalje = () => { if (i >= red.length) return; const k = red[i++]; ucitaj(o, k).then(dalje); }; for (let j = 0; j < 4; j++) dalje();
+}
+function napredak() { const u = orb.ucitane.size / orb.N; $('#ucitavanje i').style.width = (u * 100).toFixed(0) + '%'; $('#ucitavanje').classList.toggle('gotovo', u >= 1); }
+let prikazano = null;
+function postavi(k) {
+  k = ((k % orb.N) + orb.N) % orb.N; const o = orb, prije = prikazano; kadar = k;
+  if (!spremna(o, k)) { ucitaj(o, k).then(() => { if (kadar === k && orb === o) postavi(k); }); return; }   // ostaje prethodna slika, bez bljeska
+  if (prikazano) prikazano.classList.remove('on');
+  prikazano = o.slike[k]; prikazano.classList.add('on');
+  if (prije !== prikazano) zO.novaSlika();
+  crtajOznakeUskoro();
+}
+function izaberiOrbit(ime) {
+  if (orb.ime === ime) return;
+  oslobodi(); orb = O[ime]; zO.vrati();
+  document.querySelectorAll('#izbor-orbita button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.o === ime)));
+  napredak(); ucitaj(orb, kadar, true).then(() => { postavi(kadar); unaprijed(orb, kadar); });
+}
+$('#izbor-orbita').addEventListener('click', e => { const b = e.target.closest('button[data-o]'); if (b) izaberiOrbit(b.dataset.o); });
+
+// oznake točaka 360: položaji u postocima slike za svaki kadar (k64: projekcija kroz kameru kadra, provjerena prema Blenderu),
+// preračunati na obrezanu sliku (pokrov) i trenutni zum
+const oznakeOrbit = $('#oznake-orbit');
+oznakeOrbit.innerHTML = D.tocke.map(t => '<button type="button" class="oznaka" data-t="' + t.id + '" data-puno="' + t.kratko + '" data-usko="' + t.usko + '" aria-label="Pogled 360: ' + t.ime + '"><b></b><span>' + t.kratko + '</span></button>').join('');
+oznakeOrbit.addEventListener('click', e => klikNaOznaku(e.target.closest('.oznaka'), zO.pomaknuto));
+function crtajOznakeOrbit() {
+  if (prikaz !== 'orbit') return;
+  const P = orb.d.oznake[kadar], W = oznakeOrbit.clientWidth, H = oznakeOrbit.clientHeight, usko = W < 600, g = [], c = pokrov(W, H);
+  oznakeOrbit.querySelectorAll('.oznaka').forEach(b => {
+    const p = P[b.dataset.t];
+    const x = p ? zO.tx + zO.s * (c.ox + p[0] / 100 * c.iw) : 0, y = p ? zO.ty + zO.s * (c.oy + p[1] / 100 * c.ih) : 0;
+    if (!p || x < 2 || x > W - 2 || y < 2 || y > H - 2) { b.classList.add('sakrij'); b.classList.remove('aktivna'); return; }
+    b.classList.remove('sakrij'); b.style.left = x.toFixed(1) + 'px'; b.style.top = y.toFixed(1) + 'px';
+    b.querySelector('span').textContent = usko ? b.dataset.usko : b.dataset.puno;
+    g.push({ b, x, y });
+  });
+  g.sort((a, q) => (q.b.classList.contains('aktivna') - a.b.classList.contains('aktivna')) || (q.y - a.y));
+  rasporedi(g, W, H, kontroleSloja(oznakeOrbit));
+}
+let ozRaf = 0;
+function crtajOznakeUskoro() { if (!ozRaf) ozRaf = requestAnimationFrame(() => { ozRaf = 0; crtajOznakeOrbit(); }); }
+addEventListener('resize', crtajOznakeUskoro);
+
+const zO = Zum(orbitEl, orbitSloj, $('#znacka-orbit'), {
+  detalj: () => orb.d.mapa + DET_MAPA + ime2(kadar),
+  promjena: crtajOznakeUskoro,
+  pocetak: () => skriUputu(),
+  okret: (() => { let acc = 0; return dx => { acc += dx; const f = Math.max(6, Math.min(16, orbitEl.clientWidth / 90));
+    while (Math.abs(acc) >= f) { const d = acc > 0 ? -1 : 1; acc += d * f; postavi(kadar + d); } }; })(),
+});
+let okretT = 0, okretCeka = 0;
+// koraci se zbrajaju (brzi uzastopni pritisci ne gube korak); jedan korak svakih 55 ms
+function okreni(n) { okretCeka += n; skriUputu(); if (okretT) return;
+  okretT = setInterval(() => { if (!okretCeka) { clearInterval(okretT); okretT = 0; return; } const d = Math.sign(okretCeka); okretCeka -= d; postavi(kadar + d); }, 55); }
+$('#lijevo').addEventListener('click', e => { e.stopPropagation(); okreni(zO.s > 1.001 ? -1 : -3); });
+$('#desno').addEventListener('click', e => { e.stopPropagation(); okreni(zO.s > 1.001 ? 1 : 3); });
+addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,dialog,#traka,[role=tablist]') || e.altKey || e.metaKey || e.ctrlKey) return;
+  if (e.key === 'Escape') { ugasiAktivnu(); return; }
+  const z = prikaz === 'orbit' ? zO : prikaz === 'slike' ? zS : null; if (!z) return;
+  if (prikaz === 'orbit' && e.key === 'ArrowLeft') { okreni(-1); e.preventDefault(); }
+  else if (prikaz === 'orbit' && e.key === 'ArrowRight') { okreni(1); e.preventDefault(); }
+  else if (e.key === '+' || e.key === '=') z.na(z.s * 1.6);
+  else if (e.key === '-') z.na(z.s / 1.6);
+  else if (e.key === '0') z.vrati();
+});
+
+// prvi kadar odmah, ostali kadrovi istog orbita unaprijed
+zO.primijeni(); uputa('orbit'); requestAnimationFrame(rubTrake);
+ucitaj(orb, 0, true).then(() => { postavi(0); unaprijed(orb, 0); });
+
+// ---------- slike (jedna u pozornici, zum kao okretanje)
+const slikeEl = $('#slike'), osnova = $('#slika-osnova');
+let slikaI = 0;
+$('#popis-slika').innerHTML = D.slike.map((s, i) => '<li><button type="button" class="gumb" data-i="' + i + '"><b>' + s.oznaka + '</b>' + s.opis + '</button></li>').join('');
+$('#popis-slika').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) { pokaziSliku(+b.dataset.i); if (ROOT.classList.contains('uspravno')) scrollTo({ top: 0 }); } });
+const zS = Zum(slikeEl, $('#slike-sloj'), $('#znacka-slike'), { cijela: true, detalj: () => 'slike/' + DET_MAPA + D.slike[slikaI].ime });
+function pokaziSliku(i) {
+  const novo = i !== slikaI || !osnova.getAttribute('src'); slikaI = i; const s = D.slike[i];
+  document.querySelectorAll('#popis-slika button').forEach(b => b.setAttribute('aria-current', String(+b.dataset.i === i)));
+  slikeEl.setAttribute('aria-label', s.alt + '; kotačić, dva prsta ili gumbi za zum');
+  if (!novo) return;
+  oslobodi(); zS.vrati();
+  osnova.classList.remove('on'); osnova.alt = s.alt;
+  osnova.onload = () => { (osnova.decode ? osnova.decode() : Promise.resolve()).catch(() => 0).then(() => osnova.classList.add('on')); };
+  osnova.src = 'slike/' + OSN + s.ime;
+}
+
+// ---------- 360 (WebGL: pravocrtni pogled iz ekvirektangularne slike; sredina slike = sjever, kao Arbor)
+const pano = (() => {
+  const cv = $('#platno'), panoEl = $('#pano'), oz = $('#oznake-pano');
+  let gl, U = {}, tex, yaw = 0, pitch = 0, hfov = 1.75, hfov0 = 1.75, run = false, dirty = true, imaSliku = false, auto = !MALO_KRETANJA;
+  const S = { ok: true, maxTex: 0, tekW: 0, tekId: null, ucitava: [] };
+  try {
+    gl = cv.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: false });
+    if (!gl) throw 0;
+    const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(o); return o; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 v;void main(){v=p;gl_Position=vec4(p,0.,1.);}'));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision highp float;varying vec2 v;uniform sampler2D t;uniform vec3 F,R,Up;uniform vec2 k;' +
+      'void main(){vec3 d=normalize(F+v.x*k.x*R+v.y*k.y*Up);' +
+      'vec2 uv=vec2(fract(.5+atan(d.x,d.y)/6.28318530718),.5-asin(clamp(d.z,-1.,1.))/3.14159265359);' +
+      'gl_FragColor=vec4(texture2D(t,uv).rgb,1.);}'));
+    gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw 1; gl.useProgram(pr);
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const l = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
+    ['t', 'F', 'R', 'Up', 'k'].forEach(n => U[n] = gl.getUniformLocation(pr, n));
+    tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);       // jedna tekstura: uvijek samo trenutna točka
+    [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]].forEach(a => gl.texParameteri(gl.TEXTURE_2D, a[0], a[1]));
+    S.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  } catch (e) { S.ok = false; $('#bez-gl').style.display = 'flex'; }
+  // najveća panorama koju uređaj smije: računalo 8192 (ako je podržana), mobitel 4096 (ako je podržana)
+  const PX = D.px.pano;
+  S.najvecaW = MOB ? (S.maxTex >= PX.osnovna[0] ? PX.osnovna[0] : PX.mobitel[0]) : (S.maxTex >= PX.zum[0] ? PX.zum[0] : PX.osnovna[0]);
+  const hfovMin = () => Math.min(hfov0, 2 * Math.PI * Math.max(1, cv.clientWidth) / S.najvecaW);   // zum do 1:1 najveće panorame
+  const stegni = () => { hfov = Math.max(hfovMin(), Math.min(2.2, hfov)); };
+  function osi() { const cp = Math.cos(pitch), sp = Math.sin(pitch), cy = Math.cos(yaw), sy = Math.sin(yaw);
+    return { F: [sy * cp, cy * cp, sp], R: [cy, -sy, 0], U: [-sy * sp, -cy * sp, cp] }; }
+  function velicina() { const dpr = Math.min(devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+    if (w && h && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; dirty = true; } }
+  function k() { const kx = Math.tan(hfov / 2), ky = kx * cv.clientHeight / Math.max(1, cv.clientWidth); return [kx, ky]; }
+  function crtaj() {
+    if (!S.ok || !imaSliku) return;
+    velicina(); const o = osi(), kk = k();
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.uniform3fv(U.F, o.F); gl.uniform3fv(U.R, o.R); gl.uniform3fv(U.Up, o.U); gl.uniform2fv(U.k, kk); gl.uniform1i(U.t, 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    const cur = D.tocke.find(t => t.id === panoId), Wp = oz.clientWidth, Hp = oz.clientHeight, gp = [];
+    oz.querySelectorAll('.oznaka').forEach(el => {
+      const t = D.tocke.find(q => q.id === el.dataset.t);
+      const skri = () => { el.classList.add('sakrij'); el.classList.remove('aktivna'); };
+      if (!cur || t.id === cur.id) return skri();
+      const d = [t.xyz[0] - cur.xyz[0], t.xyz[1] - cur.xyz[1], t.xyz[2] - cur.xyz[2]], n = Math.hypot(...d);
+      const dd = d.map(x => x / n), f = dd[0] * o.F[0] + dd[1] * o.F[1] + dd[2] * o.F[2];
+      if (f < .05) return skri();
+      const x = (dd[0] * o.R[0] + dd[1] * o.R[1] + dd[2] * o.R[2]) / f / kk[0], y = (dd[0] * o.U[0] + dd[1] * o.U[1] + dd[2] * o.U[2]) / f / kk[1];
+      if (Math.abs(x) > 1.05 || Math.abs(y) > 1.05) return skri();
+      const px = (x + 1) / 2 * Wp, py = (1 - y) / 2 * Hp;
+      if (px < 2 || px > Wp - 2 || py < 2 || py > Hp - 2) return skri();
+      el.classList.remove('sakrij'); el.style.left = px.toFixed(1) + 'px'; el.style.top = py.toFixed(1) + 'px'; gp.push({ b: el, x: px, y: py });
+    });
+    rasporediPano(gp);
+    const g = panoEl.querySelectorAll('.zum-gumbi button'); g[1].disabled = hfov <= hfovMin() + 1e-3; g[0].disabled = hfov >= 2.2 - 1e-3;
+  }
+  let zadnji = 0;
+  function petlja(t) { if (!run) return; if (auto && t - zadnji < 1000) { yaw += .0007 * Math.min(50, t - (zadnji || t)); dirty = true; } zadnji = t;
+    if (dirty) { dirty = false; crtaj(); } requestAnimationFrame(petlja); }
+  oz.innerHTML = D.tocke.map(t => '<button type="button" class="oznaka sakrij" data-t="' + t.id + '" data-puno="' + t.kratko + '" data-usko="' + t.usko + '" aria-label="Prijeđi na ' + t.ime + '"><b></b><span>' + t.kratko + '</span></button>').join('');
+  // natpisi u 360: isti raspored kao na orbitu; ne idu jedan preko drugoga ni preko kontrola. Mjere natpisa se pamte.
+  let usko0 = null;
+  function rasporediPano(g) {
+    const W = oz.clientWidth, H = oz.clientHeight, usko = W < 600;
+    if (usko !== usko0) { usko0 = usko; oz.querySelectorAll('.oznaka').forEach(b => { b.querySelector('span').textContent = usko ? b.dataset.usko : b.dataset.puno; }); }
+    for (const q of g) { [q.w, q.h] = mjeraNatpisa(q.b); }
+    g.sort((a, q) => (q.b.classList.contains('aktivna') - a.b.classList.contains('aktivna')) || (q.y - a.y));
+    rasporedi(g, W, H, kontroleSloja(oz));
+  }
+  addEventListener('resize', () => { usko0 = null; dirty = true; });
+  oz.addEventListener('click', e => klikNaOznaku(e.target.closest('.oznaka'), pv.pomaknuto));
+  function zumiraj(h) { hfov = h; stegni(); auto = false; dirty = true; poMobitelu(); }
+  panoEl.querySelector('[data-zum="+"]').addEventListener('click', e => { e.stopPropagation(); zumiraj(hfov / 1.4); });
+  panoEl.querySelector('[data-zum="-"]').addEventListener('click', e => { e.stopPropagation(); zumiraj(hfov * 1.4); });
+  panoEl.addEventListener('dblclick', e => { if (!e.target.closest('.kontrola,.oznaka')) zumiraj(hfov0); });
+  const pts = new Map(), pv = { pomaknuto: false, d0: 0, h0: 0 };
+  panoEl.addEventListener('pointerdown', e => { if (e.target.closest('.oznaka,.kontrola')) return; ugasiAktivnu(); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); pv.pomaknuto = false; auto = false;
+    try { panoEl.setPointerCapture(e.pointerId); } catch (x) { } panoEl.classList.add('vuce'); skriUputu();
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pv.d0 = Math.hypot(a.x - b.x, a.y - b.y); pv.h0 = hfov; } });
+  panoEl.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p) return;
+    if (pts.size === 1) { const kk = 2 * Math.tan(hfov / 2) / Math.max(1, cv.clientWidth); const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      yaw -= Math.atan(dx * kk); pitch = Math.max(-1.45, Math.min(1.45, pitch + Math.atan(dy * kk))); if (Math.abs(dx) + Math.abs(dy) > 2) pv.pomaknuto = true; }
+    p.x = e.clientX; p.y = e.clientY;
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); zumiraj(pv.h0 * pv.d0 / Math.max(1, d)); pv.pomaknuto = true; }
+    dirty = true; });
+  const pust = e => { pts.delete(e.pointerId); if (!pts.size) { panoEl.classList.remove('vuce'); setTimeout(() => { pv.pomaknuto = false; }, 0); } };
+  panoEl.addEventListener('pointerup', pust); panoEl.addEventListener('pointercancel', pust);
+  panoEl.addEventListener('wheel', e => { if (e.target.closest('.kontrola')) return; e.preventDefault(); zumiraj(hfov * Math.exp(e.deltaY * .0012)); }, { passive: false });
+  panoEl.addEventListener('keydown', e => { const s = .08 * hfov / hfov0; if (e.key === 'ArrowLeft') yaw -= s; else if (e.key === 'ArrowRight') yaw += s; else if (e.key === 'ArrowUp') pitch = Math.min(1.45, pitch + s); else if (e.key === 'ArrowDown') pitch = Math.max(-1.45, pitch - s);
+    else if (e.key === '+' || e.key === '=') return zumiraj(hfov / 1.4); else if (e.key === '-') return zumiraj(hfov * 1.4); else return; auto = false; dirty = true; e.preventDefault(); });
+  // učitavanje: bez predmemorije između točaka (u memoriji samo trenutna); prekinuta učitavanja stare točke se odbacuju
+  function slika(src) { const im = new Image(); im.decoding = 'async'; S.ucitava.push(im);
+    return new Promise((ok, no) => { im.onload = () => (im.decode ? im.decode() : Promise.resolve()).catch(() => 0).then(() => {
+      if (S.ucitava.includes(im) && im.naturalWidth > 0) ok(im); else no(new Error('prekinuto')); }); im.onerror = no; im.src = src; }); }
+  function prekini() { for (const im of S.ucitava) { im.onload = im.onerror = null; im.removeAttribute('src'); } S.ucitava = []; }
+  function postaviTeksturu(id, im) { if (!S.ok || panoId !== id || !im.naturalWidth) return; gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im);
+    S.tekW = im.naturalWidth; S.tekId = id; imaSliku = true; dirty = true; S.ucitava = S.ucitava.filter(x => x !== im); }
+  const putanja = (id, mapa) => D.panorame.mapa + mapa + 'pano_' + id + '.jpg';
+  function poMobitelu() {           // mobitel: panorama 4096 tek kad korisnik zumira (ako je uređaj podržava)
+    if (!MOB || !panoId || S.tekW >= S.najvecaW || S.mobVeca === panoId || hfov > hfov0 * 0.85) return;
+    const id = panoId; S.mobVeca = id; slika(putanja(id, '')).then(im => postaviTeksturu(id, im)).catch(() => 0);
+  }
+  S.otvori = async (t) => {
+    prekini(); S.mobVeca = null;
+    const id = t.id, im = await slika(putanja(id, OSN));
+    if (panoId !== id || !S.ok) return;
+    hfov0 = TOUCH && innerWidth < 600 ? 1.45 : 1.75;
+    postaviTeksturu(id, im); yaw = t.smjer * Math.PI / 180; pitch = t.nagib; hfov = hfov0; auto = !MALO_KRETANJA;
+    if (!MOB && S.najvecaW > S.tekW) slika(putanja(id, '8k/')).then(v => postaviTeksturu(id, v)).catch(() => 0);   // 8192 u pozadini
+  };
+  S.start = () => { if (run) return; run = true; dirty = true; zadnji = 0; requestAnimationFrame(petlja); };
+  S.stop = () => { run = false; };
+  S.osvjezi = () => { dirty = true; };
+  S.stanje = () => ({ yaw, pitch, hfov, hfov0, hfovMin: hfovMin(), tekW: S.tekW, tekId: S.tekId, maxTex: S.maxTex, najvecaW: S.najvecaW });
+  return S;
+})();
+async function otvoriPano(id) {
+  const t = D.tocke.find(q => q.id === id); if (!t) return;
+  panoId = id; pokazi('pano');
+  if (ROOT.classList.contains('uspravno')) scrollTo({ top: 0 });
+  try { await pano.otvori(t); } catch (e) { }
+  oznaciGumbe();
+}
+
+// stanje za automatske provjere (samo čitanje)
+window.__kaskade = { stanje: () => ({ prikaz, orbit: orb.ime, kadar, zum: zO.s, zumMax: zO.maxS(), zumSlike: zS.s, zumSlikeMax: zS.maxS(), tx: zO.tx, ty: zO.ty,
+  detalj: DET.kljuc, detaljSpreman: DET.spreman, detaljaUDom: document.querySelectorAll('img.detalj').length, detaljaUcitano: T.detaljaUcitano,
+  ucitaneBlizu: O.blizu.ucitane.size, ucitaneDaleko: O.daleko.ucitane.size, mob: MOB, touch: TOUCH, panoId,
+  raspored: ROOT.classList.contains('uspravno') ? 'uspravno' : 'preko', cijeli, mirno: ROOT.classList.contains('mirno'),
+  pokrov: pokrov(orbitEl.clientWidth, orbitEl.clientHeight), pokrovSlike: pokrov(slikeEl.clientWidth, slikeEl.clientHeight, true), pano: pano.stanje() }) };
+</script>
+</body>
+</html>
