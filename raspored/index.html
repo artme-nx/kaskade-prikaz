@@ -1,0 +1,1500 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#F6F5F2">
+<meta name="robots" content="noindex, nofollow">
+<title>Kaskade · raspored</title>
+<link rel="icon" href="data:,">
+<style>
+  /* Naredba 7b: javna inačica alata rasporeda, izgled kao preglednik 6b: tlocrt preko cijelog prozora, kontrole preko njega;
+     svijetle pilule, jedan naglasak (mint), meke sjene; sistemski font, dvije debljine (400, 600), dvije veličine (15 i 13 px). */
+  :root {
+    --podloga: rgba(246, 245, 242, .9); --podloga-jaka: rgba(246, 245, 242, .96); --puna: #F6F5F2;
+    --tekst: #2B2B2B; --tekst-2: #55534E; --rub: rgba(43, 43, 43, .10); --lebdi: rgba(43, 43, 43, .07);
+    --naglasak: #9FE3C6; --na-naglasku: #14533A; --sivo-tekst: #A3A19B; --opasno: #9B1C14;
+    --sjena-1: 0 1px 2px rgba(20, 20, 19, .06), 0 6px 18px rgba(20, 20, 19, .12);
+    --sjena-2: 0 2px 6px rgba(20, 20, 19, .10), 0 12px 30px rgba(20, 20, 19, .20);
+    --prsten: 0 0 0 3px var(--naglasak), 0 0 0 5px rgba(20, 83, 58, .45);
+    --t: 180ms; --m: 12px; --dno: 110px; --panel: 340px;
+    --v1: 15px; --v2: 13px;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+  html { -webkit-text-size-adjust: 100%; background: #20201e; }
+  body { color: var(--tekst); background: #20201e;
+    font: 400 var(--v1)/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { margin: 0; -webkit-tap-highlight-color: transparent; }
+  svg { display: block; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  .pozornica { position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #platno { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: default; }
+  #platno.postavi { cursor: crosshair; }
+  #platno.pomak { cursor: grabbing; }
+
+  /* ---- zajednički izgled kontrola (isto kao preglednik 6b) */
+  .ploca { background: var(--podloga); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
+    border: 1px solid var(--rub); box-shadow: var(--sjena-1); border-radius: 999px; }
+  .gumb { min-width: 44px; min-height: 44px; border: 0; border-radius: 999px; padding: 0 16px; cursor: pointer; font-weight: 600; line-height: 44px;
+    background: transparent; color: var(--tekst); white-space: nowrap;
+    transition: background-color var(--t), color var(--t), box-shadow var(--t), transform var(--t); }
+  .gumb:hover { background: var(--lebdi); }
+  .gumb[aria-selected="true"], .gumb[aria-pressed="true"], .gumb[aria-current="true"] { background: var(--naglasak); color: var(--na-naglasku); }
+  .gumb:disabled { color: var(--sivo-tekst); cursor: default; background: transparent; }
+  .gumb:focus-visible { outline: none; box-shadow: var(--prsten); }
+  .gumb:focus:not(:focus-visible) { outline: none; }
+  .samostalan { box-shadow: var(--sjena-1); background: var(--podloga); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
+    border: 1px solid var(--rub); }
+  .samostalan:hover:not(:disabled) { background: var(--podloga-jaka); box-shadow: var(--sjena-2); transform: translateY(-1px); }
+  .samostalan:focus-visible { box-shadow: var(--prsten), var(--sjena-1); }
+  .samostalan[aria-pressed="true"] { background: var(--naglasak); }
+  .gumb.ikona { width: 44px; padding: 0; display: inline-grid; place-items: center; }
+  a.gumb { display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+  button.gumb.s-ikonom { display: inline-flex; align-items: center; gap: 8px; }
+  .skupina { display: inline-flex; gap: 2px; padding: 3px; }
+
+  /* ---- gore: naziv, Poništi / Vrati; desno 3D pregled, Izvori, Ploča */
+  .vrh { position: absolute; left: 0; right: 0; top: 0; z-index: 8; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    padding: calc(var(--m) + env(safe-area-inset-top, 0px)) calc(var(--m) + env(safe-area-inset-right, 0px)) 0 calc(var(--m) + env(safe-area-inset-left, 0px));
+    pointer-events: none; }
+  .vrh > * { pointer-events: auto; }
+  .vrh-l, .vrh-d { display: flex; gap: 8px; align-items: center; }
+  .vrh-d { flex-direction: row-reverse; }
+  .ime { font-weight: 600; padding: 0 6px 0 16px; line-height: 50px; height: 52px; }
+  .ime-k { display: inline-flex; align-items: center; }
+  .uzak { display: none; }
+  @media (max-width: 759px) { .sirok { display: none; } .uzak { display: grid; } #btnPloca, #izvoriGumb { width: 44px; padding: 0; justify-content: center; } }
+  @media (max-width: 459px) { .ime { display: none; } }
+
+  /* ---- ploča (varijanta, odabrano, zbroj, upozorenja, provjere, slojevi): desno; na uskom zaslonu preko cijele širine */
+  .ploca-panel { position: absolute; z-index: 7; right: calc(var(--m) + env(safe-area-inset-right, 0px)); top: calc(var(--m) + 64px + env(safe-area-inset-top, 0px));
+    bottom: calc(var(--dno) + 10px); width: var(--panel); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+    border-radius: 20px; padding: 2px 16px 14px; background: var(--podloga-jaka); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
+    border: 1px solid var(--rub); box-shadow: var(--sjena-2); font-size: var(--v2); line-height: 1.4; user-select: text; -webkit-user-select: text; }
+  @media (max-width: 759px) { .ploca-panel { left: calc(var(--m) + env(safe-area-inset-left, 0px)); width: auto; } }
+  .ploca-panel section + section { border-top: 1px solid var(--rub); }
+  .ploca-panel h2 { margin: 14px 0 6px; font-size: var(--v2); font-weight: 600; }
+  .ploca-panel p { margin: 6px 0; }
+  .sitno { color: var(--tekst-2); }
+  .red { display: flex; align-items: center; gap: 8px; margin: 4px 0; min-height: 36px; flex-wrap: wrap; }
+  .red > label:first-child, .red > .oz { width: 92px; flex: none; color: var(--tekst-2); }
+  .red .vr { font-variant-numeric: tabular-nums; }
+  input[type=text], input[type=number], select, textarea { border: 1px solid rgba(43, 43, 43, .18); border-radius: 10px; background: #fff; padding: 6px 9px;
+    min-height: 36px; font-size: var(--v2); color: var(--tekst); }
+  input[type=number] { width: 84px; }
+  input[type=text] { min-width: 0; flex: 1; }
+  textarea { width: 100%; resize: vertical; }
+  input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; box-shadow: var(--prsten); }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: #2F8F6A; margin: 0 8px 0 0; flex: none; }
+  input[type=range] { accent-color: #2F8F6A; flex: 1; }
+  .gumbi { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+  .gumb.okvir { background: #fff; border: 1px solid rgba(43, 43, 43, .14); }
+  .gumb.okvir:hover:not(:disabled) { background: var(--puna); box-shadow: var(--sjena-1); }
+  .gumb.glavni { background: var(--naglasak); color: var(--na-naglasku); }
+  .gumb.glavni:hover { box-shadow: var(--sjena-1); }
+  .gumb.glavni:disabled, .gumb.okvir:disabled { background: transparent; color: var(--sivo-tekst); box-shadow: none; }
+  .gumb.opasno { color: var(--opasno); }
+  table.zb { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  table.zb td { padding: 4px 0; border-bottom: 1px solid var(--rub); vertical-align: top; }
+  table.zb td:last-child { text-align: right; padding-left: 8px; }
+  .boja { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+  #upozorenja { list-style: none; margin: 0; padding: 0; }
+  #upozorenja li { padding: 7px 10px; margin: 4px 0; border-radius: 10px; background: #fff; border-left: 4px solid #E08A00; cursor: pointer; }
+  #upozorenja li.crveno { border-left-color: #C0392B; }
+  #upozorenja li:hover { box-shadow: var(--sjena-1); }
+  .sloj { display: flex; align-items: center; min-height: 36px; cursor: pointer; }
+  .uzorak { display: inline-block; width: 26px; height: 0; margin-right: 8px; }
+
+  /* ---- dolje: mjerilo i pokazivač (lijevo), zum (desno), opcije alata, traka alata i napomena (sredina) */
+  .mjerilo-k { position: absolute; z-index: 5; left: calc(var(--m) + env(safe-area-inset-left, 0px)); bottom: calc(var(--dno) + 10px);
+    display: flex; align-items: center; gap: 12px; padding: 6px 16px 6px 10px; font-size: var(--v2); pointer-events: none; max-width: calc(100% - 2 * var(--m) - 150px); }
+  .mjerilo-k .sj { display: flex; flex-direction: column; align-items: center; font-weight: 600; line-height: 1; gap: 1px; }
+  #mjeriloCrta { height: 6px; border: 2px solid var(--tekst); border-top: 0; }
+  #mjeriloTekst { text-align: center; font-variant-numeric: tabular-nums; }
+  #pokazivac { font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--tekst-2); }
+  .zum-gumbi { position: absolute; z-index: 5; right: calc(var(--m) + env(safe-area-inset-right, 0px)); bottom: calc(var(--dno) + 10px); }
+  html.ploca-otvorena.siroko .zum-gumbi { right: calc(var(--panel) + 2 * var(--m) + env(safe-area-inset-right, 0px)); }
+  .dno { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 0 calc(var(--m) + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(var(--m) + env(safe-area-inset-left, 0px)); pointer-events: none; }
+  .dno > * { pointer-events: auto; }
+  .opcije { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; padding: 3px 3px 3px 16px; font-size: var(--v2); max-width: 100%; border-radius: 26px; }
+  .opcije > div { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .opcije select, .opcije input { min-height: 36px; }
+  .opcije input[type=number] { width: 62px; }
+  #crtaInfo { font-variant-numeric: tabular-nums; padding-right: 4px; }
+  .kratko { display: none; }
+  @media (max-width: 599px) { .opcije { padding-left: 12px; gap: 2px; } .opcije .gumb { padding: 0 12px; } .opcije .dugo { display: none; } .opcije .kratko { display: inline; } #crtaInfo.prazno { display: none; } }
+  .traka { max-width: min(100%, 1240px); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x; }
+  .traka::-webkit-scrollbar { display: none; }
+  .traka.dalje-d { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+  .traka.dalje-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+  .traka.dalje-l.dalje-d { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+  .traka ul { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; width: max-content; }
+  .napomena { margin: 0; font-size: var(--v2); line-height: 1.35; text-align: center; padding: 6px 14px; color: var(--tekst);
+    background: var(--podloga-jaka); border-radius: 999px; box-shadow: var(--sjena-1); max-width: 100%; text-wrap: balance; }
+  @media (max-width: 599px) { .napomena { border-radius: 16px; } }
+
+  /* ---- uputa i poruke (gore u sredini) */
+  .info { position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); top: calc(var(--m) + 64px + env(safe-area-inset-top, 0px));
+    width: max-content; max-width: min(640px, calc(100% - 2 * var(--m))); font-size: var(--v2); line-height: 1.4; padding: 7px 14px; border-radius: 16px;
+    text-align: center; pointer-events: none; transition: opacity var(--t); }
+  html.ploca-otvorena.siroko .info { left: calc((100% - var(--panel) - var(--m)) / 2); max-width: min(640px, calc(100% - var(--panel) - 4 * var(--m))); }
+  .info.tiho { opacity: .14; }
+  #poruka.greska { color: var(--opasno); font-weight: 600; }
+
+  /* ---- izbornik (desni klik ili dugi dodir na element) */
+  #izbornik { position: absolute; z-index: 9; min-width: 200px; padding: 6px; border-radius: 16px; background: var(--podloga-jaka);
+    -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15); border: 1px solid var(--rub); box-shadow: var(--sjena-2); font-size: var(--v2); }
+  #izbornik .nasl { padding: 4px 10px 6px; color: var(--tekst-2); white-space: nowrap; border-bottom: 1px solid var(--rub); margin-bottom: 4px; }
+  #izbornik button { display: block; width: 100%; text-align: left; min-height: 44px; border: 0; border-radius: 12px; padding: 0 12px; background: none; cursor: pointer; font-weight: 600; }
+  #izbornik button:hover, #izbornik button:focus-visible { background: var(--lebdi); outline: none; }
+  #izbornik button.opasno { color: var(--opasno); }
+
+  /* ---- prozori (Izvori, Novo) */
+  dialog { max-width: min(600px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); border: 1px solid var(--rub); border-radius: 20px; padding: 22px 24px 18px;
+    background: var(--puna); color: var(--tekst); box-shadow: var(--sjena-2); }
+  dialog::backdrop { background: rgba(20, 20, 19, .35); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+  dialog h2 { margin: 18px 0 6px; font-size: var(--v1); font-weight: 600; }
+  dialog h2:first-child { margin-top: 0; }
+  dialog p, dialog ul { margin: 0; font-size: var(--v2); }
+  dialog p + p { margin-top: 8px; }
+  dialog ul { padding-left: 1.1em; }
+  dialog li { margin: 3px 0; }
+  dialog form { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 18px; font-size: var(--v2); }
+  dialog form .gumbi { margin: 0; margin-left: auto; }
+  dialog input[type=text] { display: block; width: 100%; margin-top: 12px; font-size: 13px; }
+  .red select { min-width: 0; flex: 1; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0s !important; animation: none !important; }
+    .samostalan:hover:not(:disabled) { transform: none; }
+  }
+</style>
+</head>
+<body>
+<main class="pozornica" id="pozornica">
+  <canvas id="platno" data-test="platno" aria-label="Tlocrt zemljišta za slaganje rasporeda"></canvas>
+
+  <div class="vrh">
+    <div class="vrh-l">
+      <div class="ploca ime-k">
+        <span class="ime" aria-hidden="true">kaskade</span><h1 class="sr">Kaskade · raspored</h1>
+        <div class="skupina" role="group" aria-label="Povijest">
+          <button type="button" class="gumb ikona" id="btnPonisti" data-test="ponisti" aria-label="Poništi" title="Poništi (Cmd/Ctrl+Z)"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 4 8l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 8H12a4 4 0 0 1 0 8H8.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
+          <button type="button" class="gumb ikona" id="btnVrati" data-test="vrati" aria-label="Vrati" title="Vrati (Cmd/Ctrl+Shift+Z)"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 16 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.5 8H8a4 4 0 0 0 0 8h3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <div class="vrh-d">
+      <button type="button" id="btnPloca" class="gumb samostalan s-ikonom" aria-controls="ploca" aria-expanded="false" aria-pressed="false" aria-label="Ploča: varijanta, zbroj, slojevi">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="2.5" y="3" width="13" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 3v12" stroke="currentColor" stroke-width="1.6"/></svg><span class="sirok">Ploča</span>
+      </button>
+      <button type="button" id="izvoriGumb" class="gumb samostalan s-ikonom" aria-label="Izvori i o rasporedu" aria-haspopup="dialog">
+        <span class="sirok">Izvori</span>
+        <svg class="uzak" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 8v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="9" cy="5.3" r="1.1" fill="currentColor"/></svg>
+      </button>
+      <a id="na-pregled" class="gumb samostalan" href="../index.html" data-test="na-pregled" title="3D pregled postojećeg stanja">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 1.8 15.6 5.5v7L9 16.2 2.4 12.5v-7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M2.6 5.6 9 9.2l6.4-3.6M9 9.2v6.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>3D pregled</span>
+      </a>
+    </div>
+  </div>
+
+  <div class="ploca info" id="uputa" data-test="uputa"></div>
+  <div class="ploca info" id="poruka" data-test="poruka" role="status" hidden></div>
+
+  <aside class="ploca-panel" id="ploca" aria-label="Ploča" hidden>
+    <section>
+      <h2>Varijanta</h2>
+      <div class="red"><label for="imeVarijante">ime</label><input type="text" id="imeVarijante" data-test="ime" autocomplete="off" spellcheck="false"></div>
+      <div class="gumbi">
+        <button type="button" class="gumb okvir" id="btnSpremi" data-test="spremi">Spremi</button>
+        <button type="button" class="gumb okvir" id="btnNovo" data-test="novo">Novo</button>
+      </div>
+      <div class="red"><label for="popisVarijanti">varijante</label><select id="popisVarijanti" data-test="popis"></select><button type="button" class="gumb okvir" id="btnOtvori" data-test="otvori">Otvori</button></div>
+      <div class="gumbi">
+        <button type="button" class="gumb okvir" id="btnPreuzmi" data-test="preuzmi">Preuzmi varijantu</button>
+        <button type="button" class="gumb okvir" id="btnUcitajDat" data-test="ucitaj">Učitaj varijantu</button>
+        <button type="button" class="gumb okvir" id="btnSlika" data-test="slika">Slika plana</button>
+        <button type="button" class="gumb okvir" id="btnPoveznica" data-test="poveznica">Poveznica</button>
+      </div>
+      <p class="sitno" id="pamti">Rad i spremljene varijante pamte se u ovom pregledniku, u svim njegovim karticama. Na drugi uređaj varijanta ide poveznicom ili preuzetom datotekom.</p>
+      <input type="file" id="datoteka" accept=".json,application/json" hidden data-test="datoteka">
+    </section>
+    <section>
+      <h2>Odabrano</h2>
+      <div id="odabrano" data-test="odabrano"></div>
+    </section>
+    <section>
+      <h2>Zbroj</h2>
+      <table class="zb" id="zbroj" data-test="zbroj"></table>
+    </section>
+    <section>
+      <h2>Upozorenja <span id="brUpoz"></span></h2>
+      <ul id="upozorenja" data-test="upozorenja"></ul>
+    </section>
+    <section>
+      <h2>Napomene <span id="brNap"></span></h2>
+      <ul id="napomene" data-test="napomene"></ul>
+    </section>
+    <section>
+      <h2>Provjere</h2>
+      <div class="red"><label for="pRazmak">razmak kućica</label><input type="number" id="pRazmak" step="0.5" min="0"> m</div>
+      <div class="red"><label for="pNagib">najveći nagib</label><input type="number" id="pNagib" step="1" min="0"> %</div>
+      <div class="red"><label for="pPmS">parking mjesto</label><input type="number" id="pPmS" step="0.1" style="width:66px"> × <input type="number" id="pPmD" step="0.1" style="width:66px" aria-label="duljina parking mjesta"> m</div>
+      <div class="red"><label for="pProlaz">prolaz parkinga</label><input type="number" id="pProlaz" step="0.5"> m</div>
+    </section>
+    <section>
+      <h2>Slojevi</h2>
+      <div id="slojevi"></div>
+      <div class="red"><label for="prozirnost">podloga</label><input type="range" id="prozirnost" min="0" max="100" value="100"></div>
+    </section>
+    <section>
+      <h2>Opis varijante</h2>
+      <textarea id="opisVarijante" rows="3"></textarea>
+    </section>
+  </aside>
+
+  <div class="ploca mjerilo-k" id="mjeriloK">
+    <div class="sj" aria-label="sjever gore"><svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path d="M7 1 12 14 7 10.5 2 14z" fill="currentColor"/></svg><span>S</span></div>
+    <div><div id="mjeriloCrta"></div><div id="mjeriloTekst"></div></div>
+    <span id="pokazivac" data-test="pokazivac" hidden></span>
+  </div>
+  <div class="ploca skupina zum-gumbi" role="group" aria-label="Zum">
+    <button type="button" class="gumb ikona" id="zumManje" aria-label="Umanji"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button type="button" class="gumb ikona" id="zumVise" aria-label="Uvećaj"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9h11M9 3.5v11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button type="button" class="gumb ikona" id="btnCijelo" aria-label="Cijela podloga" title="Cijela podloga"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 7V3h4M11 3h4v4M15 11v4h-4M7 15H3v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+
+  <div class="dno" id="dno">
+    <div class="ploca opcije" id="opcije" hidden>
+      <div id="op-kucica" hidden><label for="novaTip">nova kućica</label><select id="novaTip" data-test="nova-tip"></select><input type="number" id="novaSir" step="0.5" aria-label="širina, m"> × <input type="number" id="novaDul" step="0.5" aria-label="duljina, m"> m</div>
+      <div id="op-objekt" hidden><label for="novaVrsta">novi objekt</label><select id="novaVrsta"></select></div>
+      <div id="op-crta" hidden><span id="crtaInfo"></span>
+        <button type="button" class="gumb" id="btnNatragTocka"><span class="dugo">Zadnja točka natrag</span><span class="kratko">Natrag</span></button><button type="button" class="gumb" id="btnOdustani">Odustani</button><button type="button" class="gumb glavni" id="btnZavrsi" data-test="zavrsi">Završi</button></div>
+    </div>
+    <nav class="ploca traka" id="traka" aria-label="Alati">
+      <ul>
+        <li><button type="button" class="gumb" data-alat="odaberi" title="V">Odaberi</button></li>
+        <li><button type="button" class="gumb" data-alat="kucica" data-test="alat-kucica" title="K">Kućica</button></li>
+        <li><button type="button" class="gumb" data-alat="objekt" data-test="alat-objekt" title="O">Veći objekt</button></li>
+        <li><button type="button" class="gumb" data-alat="cesta" data-test="alat-cesta" title="C">Cesta</button></li>
+        <li><button type="button" class="gumb" data-alat="staza" data-test="alat-staza" title="S">Staza</button></li>
+        <li><button type="button" class="gumb" data-alat="ograda" title="G">Ograda</button></li>
+        <li><button type="button" class="gumb" data-alat="ulaz" title="U">Ulaz</button></li>
+        <li><button type="button" class="gumb" data-alat="rasvjeta" title="L">Rasvjeta</button></li>
+        <li><button type="button" class="gumb" data-alat="stablo" title="T">Stablo</button></li>
+      </ul>
+    </nav>
+    <p class="napomena" id="napomena">Vizualizacija postojećeg stanja i okolice, privremeni teren. Nije odobren projekt.</p>
+  </div>
+
+  <div id="izbornik" data-test="izbornik" role="menu" hidden></div>
+</main>
+
+<dialog id="dlgNovo" aria-labelledby="novoNaslov">
+  <h2 id="novoNaslov">Počni novu, praznu varijantu?</h2>
+  <p>S tlocrta se brišu kućice, objekti, ceste, staze, ograde, ulazi, rasvjeta i stabla. Podloga, slojevi i pravila provjera ostaju.</p>
+  <p>Želiš li sačuvati ovu varijantu, prvo je preuzmi. Poništi je još može vratiti.</p>
+  <form method="dialog"><span></span><div class="gumbi"><button class="gumb okvir" value="ne">Odustani</button><button class="gumb glavni" value="da" id="novoDa" data-test="novo-da">Obriši i počni novo</button></div></form>
+</dialog>
+
+<dialog id="dlgPoveznica" aria-labelledby="povNaslov">
+  <h2 id="povNaslov">Poveznica na ovu varijantu</h2>
+  <p>Poveznica nosi cijelu varijantu: kućice, objekte, ceste, staze, ograde, ulaze, rasvjetu i stabla. Tko je otvori, na bilo kojem uređaju, dobiva tu varijantu u svom pregledniku. Varijanta je zapisana u samoj poveznici i ne sprema se ni na kakav poslužitelj.</p>
+  <input type="text" id="poveznicaTekst" readonly data-test="poveznica-tekst" aria-label="poveznica">
+  <form method="dialog"><span id="povInfo" class="sitno" role="status"></span><div class="gumbi"><button type="button" class="gumb okvir" id="btnKopiraj">Kopiraj</button><button class="gumb glavni" value="zatvori">Zatvori</button></div></form>
+</dialog>
+
+<dialog id="izvori" aria-labelledby="oRasporedu">
+  <h2 id="oRasporedu">O rasporedu</h2>
+  <p>Slaganje rasporeda naselja na tlocrtu postojećeg stanja: podloga je pogled odozgo na privremeni teren (0,08 m po pikselu), s granicama zemljišta i iskopa, rubovima terasa s visinama, slojnicama, postojećim cestama, vodom s pojasevima 10 i 20 m (pretpostavka, nije propis) i zonom nasipa. Provjere (preklapanje, razmak, granica zemljišta, iskop, rub terase, nagib, zona nasipa) pomoć su pri slaganju, nisu ocjena propisa.</p>
+  <p>Rad i varijante spremljene tipkom Spremi pamte se u ovom pregledniku, u svim njegovim karticama. Varijanta se može preuzeti kao datoteka (JSON) i ponovno učitati, poslati poveznicom na drugi uređaj, a plan se preuzima kao slika s legendom.</p>
+  <p>Vizualizacija postojećeg stanja i okolice, privremeni teren. Nije odobren projekt.</p>
+  <h2>Kako se radi</h2>
+  <ul id="kakoPopis"></ul>
+  <h2>Izvori podloga</h2>
+  <ul id="izvoriPopis"></ul>
+  <form method="dialog"><span>Artificial Media</span><button class="gumb glavni">Zatvori</button></form>
+</dialog>
+
+<script>
+"use strict";
+var DEF = {"kucica_m":[6.0,8.0],"razmak_kucica_m":4.0,"nagib_najvise_posto":15.0,"cesta_m":5.0,"staza_m":1.5,"parking_mjesto_m":[2.5,5.0],"parking_prolaz_m":6.0,"korak_kuta_st":5,"koraka_ponisti":200};      // zadane mjere i pravila (iz alata na Macu: raspored/alat/postavke_alata.json)
+var SUSTAV = {"koordinate":"lokalni sustav scene, m: X istok, Y sjever (pravi sjever), Z nadmorska visina","kut":"stupnjevi, zakret oko osi Z suprotno od kazaljke na satu (kao rotation_euler.z u Blenderu); kut 0 = lokalna os X prema istoku","pravokutnik":"x, y = središte; sirina uzduž lokalne osi X, duljina uzduž lokalne osi Y","kucica":"pogled (pročelje) prema lokalnoj +Y, ulaz na suprotnoj strani (lokalna −Y)","linije":"tocke = os [[x, y], ...], sirina u m"};     // opis sustava u zapisu varijante (isti kao u varijantama alata)
+var IZVORI = ["Ortofoto: Državna geodetska uprava, DOF5 2024, prerađeno (Otvorena dozvola)","© OpenStreetMap contributors (ODbL)","Copernicus DEM GLO-30 © DLR e.V. 2010-2014 i © Airbus Defence and Space GmbH 2014-2018, COPERNICUS (EU, ESA)","Nebo i teksture: Poly Haven (CC0)","Stabla: vlastiti modeli (Sapling Tree Gen)"];     // izvori podloga (isti kao na 3D pregledu)
+var VARIJANTE = [{"ime":"skica_v3","opis":"Skica koncepta v3: parkiralište na platou, centar s recepcijom, wellnessom i restoranom, premium kućice s vlastitim pristupom. Veličine kućica i razmaci su pretpostavke skice.","objekata":27}];   // varijante sa stranice: [{ime, opis, objekata}], datoteke varijante/<ime>.json (popis upisuje gradnja stranice)
+var KLJUC = "kaskade.raspored.v1";   // localStorage: .stanje, .povijest, .prikaz, .varijante (spremljene tipkom Spremi)
+var ROOT = document.documentElement;
+var MOB = innerWidth < 1100;          // kao 3D pregled: manja podloga najprije, puna tek na zumu
+var TOUCH = matchMedia("(hover: none), (pointer: coarse)").matches;
+
+// ======================================================================= podaci
+var POD = null, SL = null, VIS = null, NAG = null;
+var PODLOGA = { slika: null, puna: false, ucitavaPunu: false };
+var STANJE = null;            // trenutna varijanta (format kaskade-raspored v1)
+var POVIJEST = [], NAPRIJED = [], NAJVISE_KORAKA = DEF.koraka_ponisti || 200;
+var POGLED = { cx: 0, cy: 0, s: 1 };   // s = px zaslona po metru
+var ODABIR = null;            // {kat, id, vrh}
+var ALAT_ = "odaberi";
+var CRTANJE = null;           // {vrsta, sirina, tocke:[[x,y]...]} dok se crta linija
+var MIS = null;               // zadnji položaj miša u metrima
+var UPOZ = [], UPOZ_PO_ID = {};
+// isti slojevi kao alat na Macu (od 7c): podloga, granice zemljišta i iskopa, terase i plato, ceste, voda s pojasevima, slojnice, zona nasipa, mreža 10 m
+var SLOJEVI = { podloga: true, zemljiste: true, iskop: false, plohe: true, ceste: true, voda: true, slojnice: true, zona: true, mreza: false };
+var SLOJ_NAZIVI = { podloga: "podloga (pogled odozgo)", zemljiste: "granica zemljišta", iskop: "granica iskopa", plohe: "terase i plato (visine)", ceste: "postojeće ceste",
+  voda: "voda i pojas uz vodu (10 i 20 m)", slojnice: "slojnice (1 m)", zona: "zona nasipa (bez kućica)", mreza: "mreža 10 m" };
+var TIPOVI = { standard: { naziv: "standard", boja: "#a0522d" }, premium: { naziv: "premium", boja: "#1f6f80" }, obiteljska: { naziv: "obiteljska", boja: "#c08a1e" } };
+var VRSTE = {
+  kucica: { naziv: "kućica", boja: "#a0522d", mj: [6, 8] },
+  centar: { naziv: "restoran / centar", boja: "#6a4c93", mj: [30, 16] },
+  recepcija: { naziv: "recepcija", boja: "#b04a7a", mj: [12, 10] },
+  igraliste: { naziv: "igralište", boja: "#4f8f3a", mj: [20, 12] },
+  bazen: { naziv: "bazen", boja: "#3aa0d8", mj: [12, 6] },
+  parking: { naziv: "parking", boja: "#7d8790", mj: [25, 16] },
+  terasa: { naziv: "terasa", boja: "#b9a6d6", mj: [10, 4] }
+};
+var LIN_BOJA = { cesta: "#5d5a55", staza: "#9c7a4a" };
+var GRANICE = { zemljiste: { boja: "#d0312d", sirina: 1.6, crtice: [8, 4], obrub: "rgba(255,255,255,.9)", obrubSirina: 3.5 },
+                iskop: { boja: "#5f5f5f", sirina: 1.1, crtice: [], obrub: "rgba(255,255,255,.5)", obrubSirina: 2.6 } };
+var BOJA_NAPOMENE = "#3d7ea6";
+var ALATI = ["odaberi", "kucica", "objekt", "cesta", "staza", "ograda", "ulaz", "rasvjeta", "stablo"];
+
+var $ = function (id) { return document.getElementById(id); };
+var cv = $("platno"), ctx = cv.getContext("2d");
+function f(v, d) { return (v == null || !isFinite(v)) ? "—" : v.toFixed(d == null ? 2 : d).replace(".", ","); }
+function cm(v) { return Math.round(v * 100) / 100; }
+function kopija(o) { return JSON.parse(JSON.stringify(o)); }
+function bezTlo(k, v) { return k === "_tlo" ? undefined : v; }   // izračunato tlo ispod objekta ne ide u povijest ni u spremanje
+function snimka() { return JSON.stringify(STANJE, bezTlo); }
+
+// ======================================================================= geometrija (kao alat na Macu)
+function uglovi(o) {
+  var k = o.kut * Math.PI / 180, c = Math.cos(k), s = Math.sin(k), w = o.sirina / 2, l = o.duljina / 2;
+  return [[o.x - c * w + s * l, o.y - s * w - c * l], [o.x + c * w + s * l, o.y + s * w - c * l],
+          [o.x + c * w - s * l, o.y + s * w + c * l], [o.x - c * w - s * l, o.y - s * w + c * l]];
+}
+function lok(o, lx, ly) { var k = o.kut * Math.PI / 180, c = Math.cos(k), s = Math.sin(k); return [o.x + c * lx - s * ly, o.y + s * lx + c * ly]; }
+function pip(p, poly) {
+  var x = p[0], y = p[1], u = false;
+  for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    var xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+    if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) u = !u;
+  }
+  return u;
+}
+function pipP(p, P) { if (!pip(p, P.van)) return false; for (var i = 0; i < (P.rupe || []).length; i++) if (pip(p, P.rupe[i])) return false; return true; }
+function presjek(a, b, c, d) {
+  function o(p, q, r) { return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); }
+  var d1 = o(c, d, a), d2 = o(c, d, b), d3 = o(a, b, c), d4 = o(a, b, d);
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+}
+function dTS(p, a, b) {
+  var dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy, t = L ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L : 0;
+  t = Math.max(0, Math.min(1, t)); var x = a[0] + t * dx - p[0], y = a[1] + t * dy - p[1]; return Math.sqrt(x * x + y * y);
+}
+function najblizaNaDuzini(p, a, b) {
+  var dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy, t = L ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L : 0;
+  t = Math.max(0, Math.min(1, t)); return [a[0] + t * dx, a[1] + t * dy];
+}
+function bridovi(poly, zatvoren) { var e = []; for (var i = 0; i < poly.length - 1; i++) e.push([poly[i], poly[i + 1]]); if (zatvoren !== false) e.push([poly[poly.length - 1], poly[0]]); return e; }
+function sat(A, B, eps) {
+  var P = [A, B];
+  for (var pi = 0; pi < 2; pi++) {
+    var Q = P[pi];
+    for (var i = 0; i < Q.length; i++) {
+      var a = Q[i], b = Q[(i + 1) % Q.length], nx = -(b[1] - a[1]), ny = b[0] - a[0], n = Math.hypot(nx, ny); nx /= n; ny /= n;
+      var aMin = 1e18, aMax = -1e18, bMin = 1e18, bMax = -1e18;
+      A.forEach(function (p) { var v = p[0] * nx + p[1] * ny; aMin = Math.min(aMin, v); aMax = Math.max(aMax, v); });
+      B.forEach(function (p) { var v = p[0] * nx + p[1] * ny; bMin = Math.min(bMin, v); bMax = Math.max(bMax, v); });
+      if (aMax <= bMin + eps || bMax <= aMin + eps) return false;
+    }
+  }
+  return true;
+}
+function udaljenost(A, B, Bzatvoren) {
+  var eA = bridovi(A), eB = bridovi(B, Bzatvoren);
+  for (var i = 0; i < eA.length; i++) for (var j = 0; j < eB.length; j++) if (presjek(eA[i][0], eA[i][1], eB[j][0], eB[j][1])) return 0;
+  if (pip(B[0], A)) return 0;
+  if (Bzatvoren !== false && pip(A[0], B)) return 0;
+  var m = 1e18;
+  A.forEach(function (p) { eB.forEach(function (e) { m = Math.min(m, dTS(p, e[0], e[1])); }); });
+  B.forEach(function (p) { eA.forEach(function (e) { m = Math.min(m, dTS(p, e[0], e[1])); }); });
+  return m;
+}
+function sijeceRub(A, poly) {
+  var eA = bridovi(A), eP = bridovi(poly);
+  for (var i = 0; i < eA.length; i++) for (var j = 0; j < eP.length; j++) if (presjek(eA[i][0], eA[i][1], eP[j][0], eP[j][1])) return true;
+  return false;
+}
+function duljinaCrte(t) { var L = 0; for (var i = 1; i < t.length; i++) L += Math.hypot(t[i][0] - t[i - 1][0], t[i][1] - t[i - 1][1]); return L; }
+
+// ======================================================================= visine i nagib (mreža 0,5 m iz scene)
+function mreza(G, x, y) {
+  var h = POD.visine, j = (x - h.x0) / h.korak_m, i = (h.y1 - y) / h.korak_m;
+  if (i < 0 || j < 0 || i > h.redaka - 1 || j > h.stupaca - 1) return null;
+  var i0 = Math.floor(i), j0 = Math.floor(j), i1 = Math.min(i0 + 1, h.redaka - 1), j1 = Math.min(j0 + 1, h.stupaca - 1), fi = i - i0, fj = j - j0, n = h.stupaca;
+  var a = G[i0 * n + j0] * (1 - fj) + G[i0 * n + j1] * fj, b = G[i1 * n + j0] * (1 - fj) + G[i1 * n + j1] * fj;
+  return a * (1 - fi) + b * fi;
+}
+function visina(x, y) { var v = mreza(VIS, x, y); return v == null ? null : 100 + v / 100; }
+function nagib(x, y) { return mreza(NAG, x, y); }
+function uzorciPod(o, korak) {
+  var out = [], nx = Math.max(2, Math.ceil(o.sirina / korak)), ny = Math.max(2, Math.ceil(o.duljina / korak));
+  for (var a = 0; a <= nx; a++) for (var b = 0; b <= ny; b++) out.push(lok(o, (a / nx - 0.5) * o.sirina, (b / ny - 0.5) * o.duljina));
+  return out;
+}
+function tloPod(o) {
+  var z = [], n = [];
+  uzorciPod(o, 1.0).forEach(function (p) { var h = visina(p[0], p[1]), g = nagib(p[0], p[1]); if (h != null) z.push(h); if (g != null) n.push(g); });
+  n.sort(function (a, b) { return a - b; });
+  return { zmin: Math.min.apply(null, z), zmax: Math.max.apply(null, z), nagib90: n.length ? n[Math.floor(0.9 * (n.length - 1))] : null, zs: visina(o.x, o.y) };
+}
+
+// ======================================================================= parkiranje
+function parkingMjesta(o) {
+  var p = STANJE.postavke, pw = p.parking_mjesto_m[0], pd = p.parking_mjesto_m[1], a = p.parking_prolaz_m;
+  var L = Math.max(o.sirina, o.duljina), D = Math.min(o.sirina, o.duljina), uRedu = Math.floor(L / pw + 1e-9), redova;
+  if (D < pd + a) redova = D >= pd - 1e-9 ? 1 : 0;
+  else { var m = 2 * pd + a, k = Math.floor(D / m + 1e-9), ost = D - k * m; redova = 2 * k + (ost >= pd + a - 1e-9 ? 1 : 0); if (k === 0) redova = 1; }
+  return uRedu * redova;
+}
+
+// ======================================================================= prikaz (svijet ↔ zaslon)
+function W() { return cv.clientWidth; } function H() { return cv.clientHeight; }
+function uZaslon(x, y, v) { v = v || POGLED; return [v.W / 2 + (x - v.cx) * v.s, v.H / 2 - (y - v.cy) * v.s]; }
+function uSvijet(sx, sy, v) { v = v || POGLED; return [v.cx + (sx - v.W / 2) / v.s, v.cy - (sy - v.H / 2) / v.s]; }
+function stegniS(s) { return Math.max(0.3, Math.min(200, s)); }
+// slobodni dio prozora (bez gornjih kontrola, donje trake i ploče kad je uz desni rub)
+function slobodno() {
+  var w = W(), h = H(), r = { l: 12, t: 12, r: w - 12, b: h - 12 };
+  var v = document.querySelector(".vrh-l").getBoundingClientRect(); r.t = Math.max(r.t, v.bottom + 8);
+  var d = $("dno").getBoundingClientRect(); if (d.height) r.b = Math.min(r.b, d.top - 8);
+  var p = $("ploca"); if (!p.hidden) { var q = p.getBoundingClientRect(); if (q.width < 0.6 * w) r.r = Math.min(r.r, q.left - 8); }
+  if (r.r - r.l < 80) { r.l = 12; r.r = w - 12; } if (r.b - r.t < 80) { r.t = 12; r.b = h - 12; }
+  return r;
+}
+function cijelaPodloga() {
+  var o = POD.okvir_m, r = slobodno(), X = (o[0] + o[2]) / 2, Y = (o[1] + o[3]) / 2;
+  POGLED.s = stegniS(Math.min((r.r - r.l) / (o[2] - o[0]), (r.b - r.t) / (o[3] - o[1])));
+  POGLED.cx = X - ((r.l + r.r) / 2 - W() / 2) / POGLED.s; POGLED.cy = Y + ((r.t + r.b) / 2 - H() / 2) / POGLED.s;
+  crtaj(); oznaci("prikaz");
+}
+function zumiraj(k) {
+  var r = slobodno(), sx = (r.l + r.r) / 2, sy = (r.t + r.b) / 2, p = uSvijet(sx, sy);
+  POGLED.s = stegniS(POGLED.s * k); POGLED.cx = p[0] - (sx - POGLED.W / 2) / POGLED.s; POGLED.cy = p[1] + (sy - POGLED.H / 2) / POGLED.s;
+  zatvoriIzbornik(); crtaj(); oznaci("prikaz");
+}
+function velicina() {
+  var d = window.devicePixelRatio || 1; cv.width = Math.round(W() * d); cv.height = Math.round(H() * d);
+  POGLED.W = W(); POGLED.H = H(); POGLED.d = d;
+  ROOT.classList.toggle("siroko", innerWidth >= 760);
+}
+
+// ======================================================================= crtanje (boje i znakovi kao alat na Macu)
+function put2(c, v, pts) { pts.forEach(function (p, i) { var q = uZaslon(p[0], p[1], v); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); }); c.closePath(); }
+function put(c, v, pts, zatvori) { c.beginPath(); pts.forEach(function (p, i) { var q = uZaslon(p[0], p[1], v); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); }); if (zatvori) c.closePath(); }
+function crtajSlojeve(c, v) {
+  var o = POD.okvir_m;
+  if (SLOJEVI.podloga && PODLOGA.slika) {
+    var a = uZaslon(o[0], o[3], v), im = PODLOGA.slika, mpp = POD.m_po_px * POD.px[0] / im.naturalWidth;
+    c.globalAlpha = (+$("prozirnost").value) / 100;
+    c.imageSmoothingEnabled = v.s * mpp < 2; c.drawImage(im, a[0], a[1], (o[2] - o[0]) * v.s, (o[3] - o[1]) * v.s); c.globalAlpha = 1;
+    // mobitel: puna podloga (0,08 m/px) tek kad manja (0,16 m/px) na zaslonu postane mutna
+    if (!PODLOGA.puna && !PODLOGA.ucitavaPunu && v === POGLED && v.s * mpp * (v.d || 1) > 1.25) { PODLOGA.ucitavaPunu = true; ucitajSliku(POD.slika, true); }
+  } else { c.fillStyle = "#eef0e6"; c.fillRect(0, 0, v.W, v.H); }
+  if (SLOJEVI.voda) {
+    SL.pojas_uz_vodu.forEach(function (p, i) { c.fillStyle = i ? "rgba(70,140,200,.13)" : "rgba(70,140,200,.25)"; p.poligoni.forEach(function (g) { c.beginPath(); [g.van].concat(g.rupe).forEach(function (r) { put2(c, v, r); }); c.fill("evenodd"); }); });
+    c.fillStyle = "rgba(40,110,170,.35)"; SL.voda.poligoni.forEach(function (g) { c.beginPath(); [g.van].concat(g.rupe).forEach(function (r) { put2(c, v, r); }); c.fill("evenodd"); });
+  }
+  if (SLOJEVI.slojnice) {
+    SL.slojnice.forEach(function (s) {
+      var deb = s.z % 5 === 0; c.strokeStyle = deb ? "rgba(110,70,30,.75)" : "rgba(110,70,30,.42)"; c.lineWidth = deb ? 1.3 : 0.7;
+      s.linije.forEach(function (l) { put(c, v, l, false); c.stroke(); });
+      if (deb && v.s > 1.2) { c.fillStyle = "rgba(90,55,20,.9)"; c.font = "10px sans-serif"; s.linije.forEach(function (l) { if (l.length > 20) { var q = uZaslon(l[Math.floor(l.length / 2)][0], l[Math.floor(l.length / 2)][1], v); c.fillText(s.z + " m", q[0] + 2, q[1] - 2); } }); }
+    });
+  }
+  if (SLOJEVI.ceste) {
+    c.lineCap = "round"; c.lineJoin = "round";
+    SL.ceste.forEach(function (r) { c.strokeStyle = "rgba(230,230,230,.55)"; c.lineWidth = Math.max(2, r.sirina_m * v.s); put(c, v, r.os, false); c.stroke(); c.strokeStyle = "rgba(60,60,60,.7)"; c.lineWidth = 1; c.setLineDash([6, 4]); c.stroke(); c.setLineDash([]); });
+  }
+  if (SLOJEVI.zona) {
+    c.fillStyle = "rgba(90,170,70,.28)"; c.strokeStyle = "rgba(40,120,30,.9)"; c.lineWidth = 1.2;
+    SL.zona_nasipa.poligoni.forEach(function (g) { put(c, v, g.van, true); c.fill(); c.stroke(); });
+  }
+  if (SLOJEVI.iskop) crtajGranicu(c, v, SL.iskop, GRANICE.iskop);
+  if (SLOJEVI.plohe) {
+    c.font = "bold 11px sans-serif";
+    SL.plohe.forEach(function (p) {
+      c.strokeStyle = "rgba(60,40,0,.55)"; c.lineWidth = 3.2; put(c, v, p.poligon, true); c.stroke();
+      c.strokeStyle = "#f2c14e"; c.lineWidth = 1.6; c.stroke();
+      var sx = 0, sy = 0; p.poligon.forEach(function (q) { sx += q[0]; sy += q[1]; }); var q = uZaslon(sx / p.poligon.length, sy / p.poligon.length, v);
+      var t = p.ime.replace("_", " ") + " · " + f(p.visina_m, 1) + " m"; var w = c.measureText(t).width;
+      c.fillStyle = "rgba(255,255,255,.8)"; c.fillRect(q[0] - w / 2 - 3, q[1] - 8, w + 6, 15); c.fillStyle = "#5a3d10"; c.fillText(t, q[0] - w / 2, q[1] + 3);
+    });
+  }
+  if (SLOJEVI.zemljiste) crtajGranicu(c, v, SL.zemljiste, GRANICE.zemljiste);
+  if (SLOJEVI.mreza) {
+    c.strokeStyle = "rgba(0,0,0,.18)"; c.lineWidth = 1;
+    for (var x = Math.ceil(o[0] / 10) * 10; x <= o[2]; x += 10) { put(c, v, [[x, o[1]], [x, o[3]]]); c.stroke(); }
+    for (var y = Math.ceil(o[1] / 10) * 10; y <= o[3]; y += 10) { put(c, v, [[o[0], y], [o[2], y]]); c.stroke(); }
+  }
+}
+function crtajGranicu(c, v, sloj, st) {
+  sloj.poligoni.forEach(function (g) { [g.van].concat(g.rupe).forEach(function (r) {
+    put(c, v, r, true); c.strokeStyle = st.obrub; c.lineWidth = st.obrubSirina; c.stroke(); c.strokeStyle = st.boja; c.lineWidth = st.sirina; c.setLineDash(st.crtice); c.stroke(); c.setLineDash([]); }); });
+}
+function bojaObjekta(o) { return o.vrsta === "kucica" ? (TIPOVI[o.tip] || TIPOVI.standard).boja : (VRSTE[o.vrsta] || VRSTE.centar).boja; }
+function crtajRaspored(c, v) {
+  c.lineCap = "round"; c.lineJoin = "round";
+  STANJE.linije.forEach(function (l) {
+    put(c, v, l.tocke, false); c.strokeStyle = LIN_BOJA[l.vrsta] || "#666"; c.globalAlpha = 0.78; c.lineWidth = Math.max(2, l.sirina * v.s); c.stroke(); c.globalAlpha = 1;
+    if (l.vrsta === "cesta") { c.strokeStyle = "rgba(255,255,255,.7)"; c.lineWidth = 1; c.setLineDash([6, 6]); c.stroke(); c.setLineDash([]); }
+  });
+  STANJE.ograde.forEach(function (g) { put(c, v, g.tocke, false); c.strokeStyle = "#2b2b2b"; c.lineWidth = 2; c.setLineDash([2, 3]); c.stroke(); c.setLineDash([]); });
+  STANJE.objekti.forEach(function (o) {
+    var u = uglovi(o); put(c, v, u, true);
+    c.fillStyle = bojaObjekta(o); c.globalAlpha = o.vrsta === "kucica" ? 0.92 : 0.72; c.fill(); c.globalAlpha = 1;
+    var up = UPOZ_PO_ID[o.id]; c.strokeStyle = up === 2 ? "#e0241b" : up === 1 ? "#ff9d00" : up === 0 ? BOJA_NAPOMENE : "#111"; c.lineWidth = up ? 3 : up === 0 ? 1.6 : 0.8; c.stroke();
+    var px = Math.min(o.sirina, o.duljina) * v.s;
+    if (o.vrsta === "kucica" && px > 6) {
+      var a = uZaslon(o.x, o.y, v), b = lok(o, 0, o.duljina / 2 + Math.max(1.2, 10 / v.s)); b = uZaslon(b[0], b[1], v);
+      c.strokeStyle = "#fff"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
+      var k = Math.atan2(b[1] - a[1], b[0] - a[0]); c.fillStyle = "#fff"; c.beginPath(); c.moveTo(b[0], b[1]);
+      c.lineTo(b[0] - 7 * Math.cos(k - 0.45), b[1] - 7 * Math.sin(k - 0.45)); c.lineTo(b[0] - 7 * Math.cos(k + 0.45), b[1] - 7 * Math.sin(k + 0.45)); c.closePath(); c.fill();
+      var e = lok(o, 0, -o.duljina / 2), r = Math.max(3, 0.6 * v.s); e = uZaslon(e[0], e[1], v);
+      c.fillStyle = "#ffd400"; c.strokeStyle = "#111"; c.lineWidth = 1; c.fillRect(e[0] - r, e[1] - r, 2 * r, 2 * r); c.strokeRect(e[0] - r, e[1] - r, 2 * r, 2 * r);
+    }
+    if (o.vrsta !== "kucica" && px > 30) {
+      var q = uZaslon(o.x, o.y, v), t = (o.naziv || VRSTE[o.vrsta].naziv) + (o.vrsta === "parking" ? " · " + parkingMjesta(o) + " mj." : "");
+      c.font = "11px sans-serif"; var w = c.measureText(t).width; if (w < o.sirina * v.s * 1.4) { c.fillStyle = "#fff"; c.fillText(t, q[0] - w / 2, q[1] + 4); }
+    }
+  });
+  STANJE.tocke.forEach(function (t) {
+    var q = uZaslon(t.x, t.y, v);
+    if (t.vrsta === "stablo") { var r = Math.max(4, 2.5 * v.s); c.fillStyle = "rgba(40,120,40,.55)"; c.strokeStyle = "#1d5a1d"; c.beginPath(); c.arc(q[0], q[1], r, 0, 7); c.fill(); c.stroke(); }
+    else { c.fillStyle = "#ffd400"; c.strokeStyle = "#222"; c.lineWidth = 1.2; c.beginPath(); c.arc(q[0], q[1], 4, 0, 7); c.fill(); c.stroke(); }
+  });
+  STANJE.ulazi.forEach(function (u) {
+    var q = uZaslon(u.x, u.y, v); c.fillStyle = "#d0312d"; c.strokeStyle = "#fff"; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(q[0], q[1] - 11); c.lineTo(q[0] + 8, q[1] + 5); c.lineTo(q[0] - 8, q[1] + 5); c.closePath(); c.stroke(); c.fill();
+    c.font = "bold 11px sans-serif"; var w = c.measureText(u.naziv).width; c.fillStyle = "rgba(255,255,255,.85)"; c.fillRect(q[0] + 10, q[1] - 9, w + 6, 15); c.fillStyle = "#8a1d18"; c.fillText(u.naziv, q[0] + 13, q[1] + 2);
+  });
+}
+var R_RUCICE = TOUCH ? 10 : 6;
+function crtajOdabir(c, v) {
+  var e = nadjiOdabrano(); if (!e) return;
+  c.strokeStyle = "#00e5ff"; c.lineWidth = 2;
+  if (ODABIR.kat === "objekti") {
+    put(c, v, uglovi(e), true); c.setLineDash([5, 3]); c.stroke(); c.setLineDash([]);
+    var h = rucicaZakreta(e); c.fillStyle = "#00e5ff"; c.beginPath(); c.arc(h[0], h[1], R_RUCICE, 0, 7); c.fill(); c.strokeStyle = "#055"; c.stroke();
+  } else if (ODABIR.kat === "linije" || ODABIR.kat === "ograde") {
+    var r = TOUCH ? 7 : 5;
+    e.tocke.forEach(function (p, i) { var q = uZaslon(p[0], p[1], v); c.fillStyle = (ODABIR.vrh === i) ? "#ff00aa" : "#fff"; c.strokeStyle = "#007a8a"; c.lineWidth = 2; c.beginPath(); c.rect(q[0] - r, q[1] - r, 2 * r, 2 * r); c.fill(); c.stroke(); });
+  } else { var q = uZaslon(e.x, e.y, v); c.beginPath(); c.arc(q[0], q[1], 12, 0, 7); c.stroke(); }
+}
+function crtajCrtanje(c, v) {
+  if (!CRTANJE) return; var t = CRTANJE.tocke.slice(); if (MIS && !TOUCH) t.push(MIS);
+  put(c, v, t, false); c.strokeStyle = "#ff00aa"; c.lineWidth = CRTANJE.vrsta === "ograda" ? 2 : Math.max(2, (CRTANJE.sirina || 1) * v.s); c.globalAlpha = 0.6; c.stroke(); c.globalAlpha = 1;
+  CRTANJE.tocke.forEach(function (p) { var q = uZaslon(p[0], p[1], v); c.fillStyle = "#ff00aa"; c.fillRect(q[0] - 3, q[1] - 3, 6, 6); });
+}
+var cekaCrtanje = false;
+function crtaj() { if (!cekaCrtanje) { cekaCrtanje = true; requestAnimationFrame(function () { cekaCrtanje = false; crtajSada(); }); } }
+function crtajSada() {
+  if (!POD) return;
+  var d = POGLED.d || 1; ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, POGLED.W, POGLED.H);
+  crtajSlojeve(ctx, POGLED);
+  if (STANJE) { crtajRaspored(ctx, POGLED); crtajOdabir(ctx, POGLED); crtajCrtanje(ctx, POGLED); }
+  mjerilo();
+}
+function mjerilo() {
+  var m = 110 / POGLED.s, kor = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 500], L = kor[0];
+  kor.forEach(function (k) { if (k <= m) L = k; });
+  $("mjeriloCrta").style.width = (L * POGLED.s) + "px"; $("mjeriloTekst").textContent = f(L, L < 1 ? 1 : 0) + " m";
+}
+
+// ======================================================================= odabir i pogađanje (dodir: veće područje)
+var TOL = TOUCH ? 14 : 7;
+function nadjiOdabrano() { if (!ODABIR || !STANJE) return null; var a = STANJE[ODABIR.kat] || []; for (var i = 0; i < a.length; i++) if (a[i].id === ODABIR.id) return a[i]; return null; }
+function rucicaZakreta(o) { var p = lok(o, 0, o.duljina / 2), q = uZaslon(p[0], p[1]), k = (o.kut + 90) * Math.PI / 180, r = TOUCH ? 28 : 22; return [q[0] + r * Math.cos(k), q[1] - r * Math.sin(k)]; }
+function pogodi(sx, sy) {
+  var p = uSvijet(sx, sy), tol = TOL / POGLED.s, i, e = nadjiOdabrano();
+  if (e && ODABIR.kat === "objekti") { var h = rucicaZakreta(e); if (Math.hypot(sx - h[0], sy - h[1]) < (TOUCH ? 20 : 9)) return { kat: "objekti", id: e.id, zakret: true }; }
+  if (e && (ODABIR.kat === "linije" || ODABIR.kat === "ograde")) for (i = 0; i < e.tocke.length; i++) { var q = uZaslon(e.tocke[i][0], e.tocke[i][1]); if (Math.abs(q[0] - sx) < TOL && Math.abs(q[1] - sy) < TOL) return { kat: ODABIR.kat, id: e.id, vrh: i }; }
+  for (i = STANJE.ulazi.length - 1; i >= 0; i--) if (Math.hypot(STANJE.ulazi[i].x - p[0], STANJE.ulazi[i].y - p[1]) < (TOUCH ? 18 : 11) / POGLED.s) return { kat: "ulazi", id: STANJE.ulazi[i].id };
+  for (i = STANJE.tocke.length - 1; i >= 0; i--) { var t = STANJE.tocke[i], r = t.vrsta === "stablo" ? Math.max((TOUCH ? 12 : 6) / POGLED.s, 2.5) : tol; if (Math.hypot(t.x - p[0], t.y - p[1]) < r) return { kat: "tocke", id: t.id }; }
+  for (i = STANJE.objekti.length - 1; i >= 0; i--) if (pip(p, uglovi(STANJE.objekti[i]))) return { kat: "objekti", id: STANJE.objekti[i].id };
+  for (i = STANJE.ograde.length - 1; i >= 0; i--) if (dCrta(p, STANJE.ograde[i].tocke) < tol) return { kat: "ograde", id: STANJE.ograde[i].id };
+  for (i = STANJE.linije.length - 1; i >= 0; i--) { var l = STANJE.linije[i]; if (dCrta(p, l.tocke) < Math.max(tol, l.sirina / 2)) return { kat: "linije", id: l.id }; }
+  return null;
+}
+function dCrta(p, t) { var m = 1e18; for (var i = 1; i < t.length; i++) m = Math.min(m, dTS(p, t[i - 1], t[i])); return m; }
+
+// ======================================================================= povijest (Poništi / Vrati)
+function zapamti(s) { POVIJEST.push(s || snimka()); if (POVIJEST.length > NAJVISE_KORAKA) POVIJEST.shift(); NAPRIJED = []; gumbiPovijesti(); oznaci("povijest"); }
+function promijeni(fn) { zapamti(); fn(); poslije(); }
+function ponisti() { if (!POVIJEST.length) return; CRTANJE = null; NAPRIJED.push(snimka()); STANJE = JSON.parse(POVIJEST.pop()); provjeriOdabir(); uPolja(); oznaci("povijest"); poslije(); }
+function vrati() { if (!NAPRIJED.length) return; CRTANJE = null; POVIJEST.push(snimka()); STANJE = JSON.parse(NAPRIJED.pop()); provjeriOdabir(); uPolja(); oznaci("povijest"); poslije(); }
+function gumbiPovijesti() { $("btnPonisti").disabled = !POVIJEST.length; $("btnVrati").disabled = !NAPRIJED.length; $("btnPonisti").title = "Poništi (Cmd/Ctrl+Z; " + POVIJEST.length + " koraka)"; }
+function provjeriOdabir() { if (ODABIR && !nadjiOdabrano()) ODABIR = null; }
+function poslije() { zatvoriIzbornik(); provjeri(); panel(); zbroj(); gumbiPovijesti(); opcije(); crtaj(); oznaci("stanje"); }
+
+// ======================================================================= novi elementi
+function novId(p) { var n = 0, sve = [].concat(STANJE.objekti, STANJE.linije, STANJE.ograde, STANJE.ulazi, STANJE.tocke); sve.forEach(function (e) { var m = /\d+$/.exec(e.id || ""); if (m) n = Math.max(n, +m[0]); }); return p + String(n + 1).padStart(3, "0"); }
+function zadnjiKut() { return STANJE._kut || 0; }
+function postaviKucicu(x, y) {
+  var o = { id: novId("k"), vrsta: "kucica", tip: $("novaTip").value, naziv: "", x: cm(x), y: cm(y), kut: zadnjiKut(), sirina: +$("novaSir").value || 6, duljina: +$("novaDul").value || 8 };
+  promijeni(function () { STANJE.objekti.push(o); ODABIR = { kat: "objekti", id: o.id }; });
+}
+function postaviObjekt(x, y) {
+  var vr = $("novaVrsta").value, mj = VRSTE[vr].mj;
+  var o = { id: novId("o"), vrsta: vr, naziv: VRSTE[vr].naziv, x: cm(x), y: cm(y), kut: 0, sirina: mj[0], duljina: mj[1] };
+  promijeni(function () { STANJE.objekti.push(o); ODABIR = { kat: "objekti", id: o.id }; });
+}
+function najblizeNaGranici(p) {  // ulaz: najbliža točka granice zemljišta
+  var best = null, bd = 1e18;
+  SL.zemljiste.poligoni.forEach(function (g) { [g.van].concat(g.rupe).forEach(function (r) { bridovi(r).forEach(function (e) { var q = najblizaNaDuzini(p, e[0], e[1]), d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; best = q; } }); }); });
+  return best;
+}
+function postaviUlaz(x, y) {
+  var q = najblizeNaGranici([x, y]); var u = { id: novId("u"), naziv: "Ulaz " + (STANJE.ulazi.length + 1), x: cm(q[0]), y: cm(q[1]) };
+  promijeni(function () { STANJE.ulazi.push(u); ODABIR = { kat: "ulazi", id: u.id }; });
+}
+function postaviTocku(vrsta, x, y) { var t = { id: novId(vrsta === "stablo" ? "t" : "r"), vrsta: vrsta, x: cm(x), y: cm(y) }; promijeni(function () { STANJE.tocke.push(t); ODABIR = { kat: "tocke", id: t.id }; }); }
+function dodajTockuCrte(p) {
+  if (!CRTANJE) CRTANJE = { vrsta: ALAT_, sirina: ALAT_ === "cesta" ? DEF.cesta_m : ALAT_ === "staza" ? DEF.staza_m : 0, tocke: [] };
+  var z = CRTANJE.tocke[CRTANJE.tocke.length - 1];
+  if (!z || Math.hypot(z[0] - p[0], z[1] - p[1]) * POGLED.s > 4) CRTANJE.tocke.push([cm(p[0]), cm(p[1])]);
+  crtaj(); uputa(); opcije(); oznaci("stanje");
+}
+function zavrsiCrtanje() {
+  if (!CRTANJE) return; var c = CRTANJE; CRTANJE = null;
+  if (c.tocke.length < 2) { crtaj(); opcije(); oznaci("stanje"); return; }
+  if (c.vrsta === "ograda") { var g = { id: novId("g"), naziv: "ograda", tocke: c.tocke }; promijeni(function () { STANJE.ograde.push(g); ODABIR = { kat: "ograde", id: g.id }; }); }
+  else { var l = { id: novId("l"), vrsta: c.vrsta, naziv: c.vrsta, sirina: c.sirina, tocke: c.tocke }; promijeni(function () { STANJE.linije.push(l); ODABIR = { kat: "linije", id: l.id }; }); }
+}
+function odustaniCrtanje() { CRTANJE = null; crtaj(); uputa(); opcije(); oznaci("stanje"); }
+function natragTocka() { if (!CRTANJE) return; CRTANJE.tocke.pop(); if (!CRTANJE.tocke.length) CRTANJE = null; crtaj(); uputa(); opcije(); oznaci("stanje"); }
+function obrisiOdabrano() {  // tipka Delete / ⌫ i Alt+klik: odabrana točka linije, inače cijeli element
+  var e = nadjiOdabrano(); if (!e) return;
+  if (e.tocke && ODABIR.vrh != null && e.tocke.length > 2) obrisiTocku(); else obrisiElement();
+}
+function obrisiElement() {
+  var e = nadjiOdabrano(); zatvoriIzbornik(); if (!e) return;
+  var kat = ODABIR.kat; promijeni(function () { STANJE[kat] = STANJE[kat].filter(function (x) { return x.id !== e.id; }); ODABIR = null; });
+}
+function obrisiTocku() {
+  var e = nadjiOdabrano(); zatvoriIzbornik(); if (!e || !e.tocke || ODABIR.vrh == null || e.tocke.length <= 2) return;
+  var i = ODABIR.vrh; promijeni(function () { e.tocke.splice(i, 1); ODABIR.vrh = null; });
+}
+function opisElementa(e, kat) {
+  if (kat === "objekti") return (e.vrsta === "kucica" ? "kućica " + (TIPOVI[e.tip] || {}).naziv : (e.naziv || VRSTE[e.vrsta].naziv)) + " " + e.id;
+  if (kat === "linije") return (e.vrsta === "cesta" ? "cesta " : "staza ") + e.id;
+  if (kat === "ograde") return "ograda " + e.id;
+  if (kat === "ulazi") return "ulaz " + (e.naziv || e.id);
+  return (e.vrsta === "stablo" ? "stablo " : "stup rasvjete ") + e.id;
+}
+// izbornik: desni klik (miš) ili dugi dodir na element, u svakom alatu
+function otvoriIzbornik(sx, sy) {
+  var e = nadjiOdabrano(), iz = $("izbornik"); if (!e) return zatvoriIzbornik();
+  var linija = !!e.tocke, tocka = linija && ODABIR.vrh != null && e.tocke.length > 2;
+  iz.innerHTML = "<div class=nasl></div>" +
+    "<button type=button class=opasno role=menuitem data-i='ob' data-test='izbornik-obrisi'>Obriši" + (linija ? " cijelu liniju" : "") + "</button>" +
+    (tocka ? "<button type=button role=menuitem data-i='ot' data-test='izbornik-obrisi-tocku'>Obriši ovu točku</button>" : "") +
+    "<button type=button role=menuitem data-i='um' data-test='izbornik-umnozi'>Umnoži</button>";
+  iz.querySelector(".nasl").textContent = opisElementa(e, ODABIR.kat);
+  iz.querySelectorAll("[data-i]").forEach(function (b) { b.onclick = function () { ({ ob: obrisiElement, ot: obrisiTocku, um: function () { zatvoriIzbornik(); umnozi(); } })[b.dataset.i](); }; });
+  iz.hidden = false;
+  var w = iz.offsetWidth, h = iz.offsetHeight;
+  iz.style.left = Math.max(8, Math.min(sx + 4, W() - w - 8)) + "px"; iz.style.top = Math.max(8, Math.min(sy + 4, H() - h - 8)) + "px";
+}
+function zatvoriIzbornik() { var iz = $("izbornik"); if (iz && !iz.hidden) { iz.hidden = true; iz.innerHTML = ""; } }
+function umnozi() {
+  var e = nadjiOdabrano(); if (!e) return; var n = kopija(e), kat = ODABIR.kat; delete n._tlo;
+  n.id = novId(kat === "objekti" ? (e.vrsta === "kucica" ? "k" : "o") : kat === "linije" ? "l" : kat === "ograde" ? "g" : kat === "ulazi" ? "u" : (e.vrsta === "stablo" ? "t" : "r"));
+  if (kat === "objekti") { var raz = e.vrsta === "kucica" ? STANJE.postavke.razmak_kucica_m : 2, p = lok(e, e.sirina + raz, 0); n.x = cm(p[0]); n.y = cm(p[1]); }
+  else if (n.tocke) n.tocke = n.tocke.map(function (p) { return [cm(p[0] + 5), cm(p[1] - 5)]; });
+  else { n.x = cm(n.x + 5); n.y = cm(n.y - 5); }
+  promijeni(function () { STANJE[kat].push(n); ODABIR = { kat: kat, id: n.id }; });
+}
+function zakreni(korak) {
+  var e = nadjiOdabrano(); if (!e || ODABIR.kat !== "objekti") return;
+  promijeni(function () { e.kut = norm(Math.round((e.kut + korak) * 100) / 100); STANJE._kut = e.kut; });
+}
+function norm(k) { k = k % 360; if (k <= -180) k += 360; if (k > 180) k -= 360; return Math.round(k * 100) / 100; }
+
+// ======================================================================= miš i dodir (pointer events)
+// jedan prst / miš: odabir i pomicanje elementa, povlačenje praznog dijela pomiče prikaz; u alatima postavljanja dodir bez
+// pomaka postavlja element, a povlačenje pomiče prikaz. Dva prsta: zum i pomak. Dugi dodir na elementu: izbornik.
+var PTS = new Map(), VUCE = null, DUGI = 0, ZADNJI_TAP = { t: 0, x: 0, y: 0 }, ZADNJI_TIP = "mouse";
+function tockaDogadaja(ev) { var r = cv.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; }
+function pocniPomak(sx, sy) { VUCE = { vrsta: "pomak", sx: sx, sy: sy, cx: POGLED.cx, cy: POGLED.cy }; cv.classList.add("pomak"); }
+function prag(ev) { return ev.pointerType === "mouse" ? 3 : 8; }
+cv.addEventListener("pointerdown", function (ev) {
+  if (!STANJE || !SL) return;
+  ZADNJI_TIP = ev.pointerType; zatvoriIzbornik();
+  var q = tockaDogadaja(ev), sx = q[0], sy = q[1], p = uSvijet(sx, sy);
+  if (ev.pointerType === "mouse" && (ev.button === 2 || (ev.button === 0 && ev.ctrlKey && !ev.metaKey))) return;   // desni klik / Ctrl+klik: izbornik
+  try { cv.setPointerCapture(ev.pointerId); } catch (e) { }
+  PTS.set(ev.pointerId, { x: sx, y: sy });
+  if (PTS.size >= 2) {   // drugi prst: zum i pomak (pomicanje elementa staje gdje je bilo)
+    clearTimeout(DUGI);
+    if (VUCE && VUCE.pomaknuto && VUCE.vrsta !== "pomak") poslije();
+    var a = Array.from(PTS.values()).slice(0, 2), m = [(a[0].x + a[1].x) / 2, (a[0].y + a[1].y) / 2];
+    VUCE = { vrsta: "stisak", d0: Math.max(1, Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y)), s0: POGLED.s, w0: uSvijet(m[0], m[1]) };
+    return;
+  }
+  if (ev.button === 1 || (ev.button === 0 && ev.shiftKey && ALAT_ !== "odaberi")) { pocniPomak(sx, sy); return; }
+  if (ev.button !== 0) return;
+  if (ev.pointerType !== "mouse") DUGI = setTimeout(function () {   // dugi dodir: izbornik za element pod prstom
+    if (!VUCE || VUCE.pomaknuto || PTS.size !== 1) return;
+    var h = pogodi(sx, sy); if (!h) return;
+    VUCE = null; ODABIR = { kat: h.kat, id: h.id, vrh: h.vrh }; panel(); crtaj(); otvoriIzbornik(sx, sy);
+  }, 550);
+  if (ALAT_ === "odaberi") {
+    var h = pogodi(sx, sy);
+    if (!h) { VUCE = { vrsta: "prazno", sx: sx, sy: sy, cx: POGLED.cx, cy: POGLED.cy, prag: prag(ev) }; return; }
+    if (ev.altKey && h.vrh != null) { clearTimeout(DUGI); ODABIR = h; obrisiOdabrano(); return; }
+    ODABIR = { kat: h.kat, id: h.id, vrh: h.vrh }; var e = nadjiOdabrano(), s = snimka();
+    if (h.zakret) VUCE = { vrsta: "zakret", e: e, snimka: s, kut0: e.kut };
+    else if (h.vrh != null) VUCE = { vrsta: "vrh", e: e, i: h.vrh, snimka: s, p0: p, t0: e.tocke[h.vrh].slice() };
+    else VUCE = { vrsta: "element", e: e, kat: h.kat, snimka: s, p0: p, orig: kopija(e) };
+    VUCE.sx0 = sx; VUCE.sy0 = sy; VUCE.prag = prag(ev); VUCE.tip = ev.pointerType;
+    panel(); crtaj(); return;
+  }
+  VUCE = { vrsta: "dodir", sx: sx, sy: sy, cx: POGLED.cx, cy: POGLED.cy, p: p, prag: prag(ev), tip: ev.pointerType };   // postavljanje na otpuštanju
+});
+cv.addEventListener("pointermove", function (ev) {
+  if (!STANJE || !SL) return;
+  var q = tockaDogadaja(ev), sx = q[0], sy = q[1], p = uSvijet(sx, sy);
+  if (ev.pointerType === "mouse") { MIS = p; pokazivac(p); if (CRTANJE) crtaj(); }
+  var t = PTS.get(ev.pointerId); if (!t) return;
+  t.x = sx; t.y = sy;
+  if (!VUCE) return;
+  if (VUCE.vrsta === "stisak") {
+    if (PTS.size < 2) return;
+    var a = Array.from(PTS.values()).slice(0, 2), m = [(a[0].x + a[1].x) / 2, (a[0].y + a[1].y) / 2];
+    POGLED.s = stegniS(VUCE.s0 * Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) / VUCE.d0);
+    POGLED.cx = VUCE.w0[0] - (m[0] - POGLED.W / 2) / POGLED.s; POGLED.cy = VUCE.w0[1] + (m[1] - POGLED.H / 2) / POGLED.s;
+    crtaj(); return;
+  }
+  if (VUCE.vrsta === "dodir" || VUCE.vrsta === "prazno") {   // pomak veći od praga: povlačenje prikaza
+    if (Math.hypot(sx - VUCE.sx, sy - VUCE.sy) <= VUCE.prag) return;
+    clearTimeout(DUGI); VUCE.vrsta = "pomak"; cv.classList.add("pomak");
+  }
+  if (VUCE.vrsta === "pomak") { POGLED.cx = VUCE.cx - (sx - VUCE.sx) / POGLED.s; POGLED.cy = VUCE.cy + (sy - VUCE.sy) / POGLED.s; crtaj(); return; }
+  if (!VUCE.pomaknuto) { if (Math.hypot(sx - VUCE.sx0, sy - VUCE.sy0) <= VUCE.prag) return; VUCE.pomaknuto = true; clearTimeout(DUGI); zapamti(VUCE.snimka); }
+  var e = VUCE.e;
+  if (VUCE.vrsta === "zakret") { var k = Math.atan2(p[1] - e.y, p[0] - e.x) * 180 / Math.PI - 90; e.kut = norm(Math.round(k / DEF.korak_kuta_st) * DEF.korak_kuta_st); STANJE._kut = e.kut; }
+  else if (VUCE.vrsta === "vrh") { e.tocke[VUCE.i] = [cm(VUCE.t0[0] + p[0] - VUCE.p0[0]), cm(VUCE.t0[1] + p[1] - VUCE.p0[1])]; }
+  else {
+    var dx = p[0] - VUCE.p0[0], dy = p[1] - VUCE.p0[1], o = VUCE.orig;
+    if (o.tocke) e.tocke = o.tocke.map(function (r) { return [cm(r[0] + dx), cm(r[1] + dy)]; });
+    else if (VUCE.kat === "ulazi") { var g = najblizeNaGranici([o.x + dx, o.y + dy]); e.x = cm(g[0]); e.y = cm(g[1]); }
+    else { e.x = cm(o.x + dx); e.y = cm(o.y + dy); }
+  }
+  provjeri(); panel(); zbroj(); crtaj();
+});
+function krajPokazivaca(ev) {
+  if (!PTS.has(ev.pointerId)) return;
+  PTS.delete(ev.pointerId); clearTimeout(DUGI);
+  if (VUCE && VUCE.vrsta === "stisak") {
+    if (PTS.size === 1) { var o = Array.from(PTS.values())[0]; pocniPomak(o.x, o.y); } else if (!PTS.size) { VUCE = null; cv.classList.remove("pomak"); }
+    oznaci("prikaz"); return;
+  }
+  if (PTS.size) return;
+  var v = VUCE; VUCE = null; cv.classList.remove("pomak");
+  if (!v) return;
+  var q = tockaDogadaja(ev), sad = performance.now();
+  var dvostruki = ev.pointerType !== "mouse" && sad - ZADNJI_TAP.t < 350 && Math.hypot(q[0] - ZADNJI_TAP.x, q[1] - ZADNJI_TAP.y) < 30;
+  var tap = ev.type === "pointerup" && (v.vrsta === "dodir" || v.vrsta === "prazno" || ((v.vrsta === "element" || v.vrsta === "vrh") && !v.pomaknuto));
+  if (tap && ev.pointerType !== "mouse") ZADNJI_TAP = dvostruki ? { t: 0, x: 0, y: 0 } : { t: sad, x: q[0], y: q[1] };
+  if (v.vrsta === "pomak") { oznaci("prikaz"); return; }
+  if (v.vrsta === "prazno") { if (ev.type === "pointerup") { ODABIR = null; panel(); crtaj(); oznaci("stanje"); } return; }
+  if (v.vrsta === "dodir") { if (ev.type === "pointerup") postaviNaDodir(v.p, dvostruki); return; }
+  if (v.pomaknuto) { poslije(); return; }
+  if (dvostruki && (v.vrsta === "element" || v.vrsta === "vrh")) dodajTockuNaLiniju(v.p0 || uSvijet(q[0], q[1]));   // dvostruki dodir na liniji: nova točka
+  oznaci("stanje");
+}
+cv.addEventListener("pointerup", krajPokazivaca);
+cv.addEventListener("pointercancel", krajPokazivaca);
+function postaviNaDodir(p, dvostruki) {
+  if (ALAT_ === "kucica") return postaviKucicu(p[0], p[1]);
+  if (ALAT_ === "objekt") return postaviObjekt(p[0], p[1]);
+  if (ALAT_ === "ulaz") return postaviUlaz(p[0], p[1]);
+  if (ALAT_ === "rasvjeta" || ALAT_ === "stablo") return postaviTocku(ALAT_, p[0], p[1]);
+  if (ALAT_ === "cesta" || ALAT_ === "staza" || ALAT_ === "ograda") {
+    if (dvostruki && CRTANJE) { zavrsiCrtanje(); uputa(); return; }   // dvostruki dodir: kraj crte (druga točka se ne dodaje)
+    dodajTockuCrte(p);
+  }
+}
+function dodajTockuNaLiniju(p) {
+  var e = nadjiOdabrano(); if (!e || !(ODABIR.kat === "linije" || ODABIR.kat === "ograde")) return;
+  var bi = -1, bd = 1e18; for (var i = 1; i < e.tocke.length; i++) { var d = dTS(p, e.tocke[i - 1], e.tocke[i]); if (d < bd) { bd = d; bi = i; } }
+  if (bi > 0 && bd < Math.max((TOUCH ? 16 : 10) / POGLED.s, (e.sirina || 0) / 2)) { var q = najblizaNaDuzini(p, e.tocke[bi - 1], e.tocke[bi]); promijeni(function () { e.tocke.splice(bi, 0, [cm(q[0]), cm(q[1])]); ODABIR.vrh = bi; }); }
+}
+cv.addEventListener("dblclick", function (ev) {   // miš: dvoklik završava crtu ili dodaje točku na odabranu liniju
+  if (!STANJE || !SL || ZADNJI_TIP !== "mouse") return;
+  if (CRTANJE) { zavrsiCrtanje(); uputa(); return; }
+  var q = tockaDogadaja(ev);
+  if (ALAT_ === "odaberi") dodajTockuNaLiniju(uSvijet(q[0], q[1]));
+});
+cv.addEventListener("wheel", function (ev) {
+  ev.preventDefault(); zatvoriIzbornik(); var q = tockaDogadaja(ev), p = uSvijet(q[0], q[1]);
+  var k = Math.exp(-ev.deltaY * (ev.deltaMode === 1 ? 0.05 : 0.0015)); POGLED.s = stegniS(POGLED.s * k);
+  POGLED.cx = p[0] - (q[0] - POGLED.W / 2) / POGLED.s; POGLED.cy = p[1] + (q[1] - POGLED.H / 2) / POGLED.s; crtaj(); oznaci("prikaz");
+}, { passive: false });
+cv.addEventListener("pointerleave", function (ev) { if (ev.pointerType === "mouse") { MIS = null; if (CRTANJE) crtaj(); } });
+cv.addEventListener("contextmenu", function (ev) {
+  ev.preventDefault(); if (ZADNJI_TIP !== "mouse" && ev.button !== 2) return;   // dodir: izbornik otvara dugi dodir
+  if (!STANJE || !SL || CRTANJE || VUCE) return zatvoriIzbornik();
+  var q = tockaDogadaja(ev), h = pogodi(q[0], q[1]);
+  if (!h) return zatvoriIzbornik();
+  ODABIR = { kat: h.kat, id: h.id, vrh: h.vrh }; panel(); crtaj(); otvoriIzbornik(q[0], q[1]);
+});
+document.addEventListener("pointerdown", function (ev) { if (!ev.target.closest || !ev.target.closest("#izbornik")) zatvoriIzbornik(); }, true);
+function pokazivac(p) {
+  var z = visina(p[0], p[1]), n = nagib(p[0], p[1]), u = false;
+  SL.voda.poligoni.forEach(function (g) { if (pipP(p, g)) u = true; });
+  $("pokazivac").textContent = "x " + f(p[0], 2) + " m · y " + f(p[1], 2) + " m · " + (z == null ? "izvan podloge" : "tlo " + f(z, 2) + " m · nagib " + f(n, 0) + " %" + (u ? " (voda)" : ""));
+}
+
+// ======================================================================= tipkovnica (kao alat na Macu)
+window.addEventListener("keydown", function (ev) {
+  if (!STANJE || !SL || document.querySelector("dialog[open]")) return;
+  var t = ev.target.tagName, pise = t === "INPUT" || t === "TEXTAREA" || t === "SELECT", cmd = ev.metaKey || ev.ctrlKey;
+  if (cmd && (ev.key === "z" || ev.key === "Z")) { if (pise) return; ev.preventDefault(); if (ev.shiftKey) vrati(); else ponisti(); return; }
+  if (cmd && (ev.key === "y")) { if (pise) return; ev.preventDefault(); vrati(); return; }
+  if (cmd && (ev.key === "s" || ev.key === "S")) { ev.preventDefault(); spremi(); return; }
+  if (t === "SELECT" && (ev.key === "Delete" || ev.key === "Backspace") && !CRTANJE && nadjiOdabrano()) { ev.preventDefault(); ev.target.blur(); obrisiOdabrano(); return; }
+  if (pise) return;
+  if (ev.key === "Escape" && !$("izbornik").hidden) { zatvoriIzbornik(); return; }
+  if (cmd && ev.key === "d") { ev.preventDefault(); umnozi(); return; }
+  if (ev.target.closest && ev.target.closest("button,a")) { if (ev.key === "Enter" || ev.key === " ") return; }
+  if (ev.key === "Escape") { if (CRTANJE) odustaniCrtanje(); else alat("odaberi"); return; }
+  if (ev.key === "Enter" && CRTANJE) { zavrsiCrtanje(); uputa(); return; }
+  if (ev.key === "Delete" || ev.key === "Backspace") { ev.preventDefault(); if (CRTANJE) natragTocka(); else obrisiOdabrano(); return; }
+  if (ev.key === "r" || ev.key === "R") { zakreni(ev.shiftKey ? -DEF.korak_kuta_st : DEF.korak_kuta_st); return; }
+  var e = nadjiOdabrano(), kor = ev.shiftKey ? 0.1 : 0.5, m = { ArrowLeft: [-kor, 0], ArrowRight: [kor, 0], ArrowUp: [0, kor], ArrowDown: [0, -kor] }[ev.key];
+  if (m && e) { ev.preventDefault(); promijeni(function () { if (e.tocke) e.tocke = e.tocke.map(function (q) { return [cm(q[0] + m[0]), cm(q[1] + m[1])]; }); else { e.x = cm(e.x + m[0]); e.y = cm(e.y + m[1]); } }); return; }
+  var tip = { v: "odaberi", k: "kucica", o: "objekt", c: "cesta", s: "staza", g: "ograda", u: "ulaz", l: "rasvjeta", t: "stablo" }[ev.key];
+  if (tip && !cmd && !ev.altKey) alat(tip);
+});
+function alat(a) {
+  zatvoriIzbornik();
+  if (CRTANJE && a !== ALAT_) zavrsiCrtanje();
+  ALAT_ = a; document.querySelectorAll("#traka [data-alat]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.alat === a)); });
+  cv.classList.toggle("postavi", a !== "odaberi"); uputa(true); opcije(); crtaj(); oznaci("prikaz");
+  var b = document.querySelector("#traka [data-alat='" + a + "']"), tr = $("traka");
+  if (b) { var q = b.getBoundingClientRect(), r = tr.getBoundingClientRect(); if (q.left < r.left || q.right > r.right) tr.scrollLeft += (q.left + q.right) / 2 - (r.left + r.right) / 2; }
+}
+var UPUTE_MIS = {
+  odaberi: "Klik: odaberi · povuci: pomakni · povuci prazno: pomak prikaza · kotačić: zum · ručica (krug): zakret po 5° · R / Shift+R: ±5° · Cmd+D: umnoži · Delete ili desni klik: obriši · strelice: 0,5 m (Shift 0,1 m) · na liniji dvoklik: nova točka, Alt+klik na točku: briši točku",
+  kucica: "Klik: postavi kućicu (tip i mjere dolje) · žuti kvadrat = ulaz, strelica = pogled · Esc: natrag",
+  objekt: "Klik: postavi veći objekt (vrsta dolje); mjere i naziv u ploči",
+  cesta: "Klik: točka ceste (5 m) · dvoklik, Enter ili Završi: kraj · Backspace: zadnja točka natrag · Esc: odustani",
+  staza: "Klik: točka staze (1,5 m) · dvoklik, Enter ili Završi: kraj · Backspace: zadnja točka natrag · Esc: odustani",
+  ograda: "Klik: točka ograde · dvoklik, Enter ili Završi: kraj",
+  ulaz: "Klik: ulaz na najbližoj točki granice zemljišta; naziv u ploči",
+  rasvjeta: "Klik: stup rasvjete", stablo: "Klik: stablo"
+};
+var UPUTE_DODIR = {
+  odaberi: "Dodir: odaberi · povuci element: pomakni · povuci prazno: pomak · dva prsta: zum · ručica (krug): zakret · dugi dodir: obriši ili umnoži",
+  kucica: "Dodir: postavi kućicu (tip i mjere dolje) · povuci: pomak prikaza",
+  objekt: "Dodir: postavi veći objekt (vrsta dolje) · povuci: pomak prikaza",
+  cesta: "Dodir: točka ceste (5 m) · Završi ili dvostruki dodir: kraj",
+  staza: "Dodir: točka staze (1,5 m) · Završi ili dvostruki dodir: kraj",
+  ograda: "Dodir: točka ograde · Završi ili dvostruki dodir: kraj",
+  ulaz: "Dodir: ulaz na najbližoj točki granice zemljišta",
+  rasvjeta: "Dodir: stup rasvjete", stablo: "Dodir: stablo"
+};
+var uputaT = 0;
+function uputa(probudi) {
+  var u = $("uputa"), t = (TOUCH ? UPUTE_DODIR : UPUTE_MIS)[ALAT_] || "";
+  if (CRTANJE) t += " (" + CRTANJE.tocke.length + " točaka, " + f(duljinaCrte(CRTANJE.tocke), 1) + " m)";
+  if (ALAT_ !== "odaberi") t += TOUCH ? " · dugi dodir na element: obriši" : " · desni klik na element: obriši";
+  u.textContent = t;
+  if (probudi) { u.classList.remove("tiho"); clearTimeout(uputaT); uputaT = setTimeout(function () { u.classList.add("tiho"); }, 5000); }
+}
+// uputa: nakon 5 s gotovo prozirna, puna kad je miš iznad nje (klikovi i kotačić idu tlocrtu)
+window.addEventListener("pointermove", function (ev) {
+  if (ev.pointerType !== "mouse") return;
+  var u = $("uputa"), r = u.getBoundingClientRect(), iznad = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+  if (iznad) u.classList.remove("tiho"); else if (!uputaT) u.classList.add("tiho");
+});
+var porukaT = 0;
+function poruka(t, greska) {
+  var p = $("poruka"); clearTimeout(porukaT);
+  if (!t) { p.hidden = true; $("uputa").hidden = false; return; }
+  p.textContent = t; p.classList.toggle("greska", !!greska); p.hidden = false; $("uputa").hidden = true;
+  porukaT = setTimeout(function () { p.hidden = true; $("uputa").hidden = false; }, greska ? 9000 : 6000);
+}
+// opcije alata iznad trake: nova kućica (tip, mjere), novi objekt (vrsta), crta (točke, Završi, Odustani)
+function opcije() {
+  var t = ALAT_, crta = t === "cesta" || t === "staza" || t === "ograda";
+  $("op-kucica").hidden = t !== "kucica"; $("op-objekt").hidden = t !== "objekt"; $("op-crta").hidden = !crta;
+  $("opcije").hidden = !(t === "kucica" || t === "objekt" || crta);
+  if (crta) {
+    var n = CRTANJE ? CRTANJE.tocke.length : 0;
+    $("crtaInfo").textContent = n ? n + (n === 1 ? " točka" : n < 5 ? " točke" : " točaka") + " · " + f(duljinaCrte(CRTANJE.tocke), 1) + " m" : "prva točka: " + (TOUCH ? "dodir" : "klik");
+    $("crtaInfo").classList.toggle("prazno", !n); $("btnZavrsi").disabled = n < 2; $("btnNatragTocka").disabled = !n; $("btnOdustani").disabled = !n;
+  }
+  mjeriDno();
+}
+
+// ======================================================================= provjere (iste kao alat na Macu: preklapanje, razmak, granica zemljišta, iskop, rub, nagib, zona nasipa) //anica iskopa)
+function provjeri() {
+  UPOZ = []; UPOZ_PO_ID = {};
+  var P = STANJE.postavke, ob = STANJE.objekti, U = ob.map(uglovi);
+  function dodaj(id, razina, tekst) { UPOZ.push({ id: id, razina: razina, tekst: tekst }); UPOZ_PO_ID[id] = Math.max(UPOZ_PO_ID[id] || 0, razina); }
+  function ime(o) { return (o.vrsta === "kucica" ? "kućica " + (TIPOVI[o.tip] || {}).naziv : (o.naziv || VRSTE[o.vrsta].naziv)) + " " + o.id; }
+  for (var i = 0; i < ob.length; i++) for (var j = i + 1; j < ob.length; j++) {
+    var a = ob[i], b = ob[j];
+    if (sat(U[i], U[j], 0.01)) { dodaj(a.id, 2, ime(a) + " preklapa " + ime(b)); dodaj(b.id, 2, ime(b) + " preklapa " + ime(a)); continue; }
+    if (a.vrsta === "kucica" && b.vrsta === "kucica") {
+      var d = udaljenost(U[i], U[j]);
+      if (d < P.razmak_kucica_m - 0.005) { dodaj(a.id, 2, ime(a) + " i " + ime(b) + ": razmak " + f(d, 1) + " m (najmanje " + f(P.razmak_kucica_m, 1) + ")"); UPOZ_PO_ID[b.id] = 2; }
+    }
+  }
+  var zem = SL.zemljiste.poligoni, isk = SL.iskop.poligoni, zona = SL.zona_nasipa.poligoni;
+  function odnos(u, pol) {
+    var n = u.filter(function (p) { return pol.some(function (g) { return pipP(p, g); }); }).length;
+    var sijece = pol.some(function (g) { return sijeceRub(u, g.van) || g.rupe.some(function (r) { return sijeceRub(u, r); }); });
+    return (n === u.length && !sijece) ? "unutra" : (n > 0 || sijece) ? "preko" : "izvan";
+  }
+  ob.forEach(function (o, i) {
+    var u = U[i];
+    STANJE.linije.forEach(function (l) { if (l.tocke.length > 1 && udaljenost(u, l.tocke, false) < l.sirina / 2 - 0.01) dodaj(o.id, 2, ime(o) + " leži na " + (l.vrsta === "cesta" ? "cesti " : "stazi ") + l.id); });
+    var oz = odnos(u, zem);
+    if (oz !== "unutra") dodaj(o.id, 1, ime(o) + (oz === "preko" ? " prelazi granicu zemljišta" : " je izvan granice zemljišta"));
+    else { var oi = odnos(u, isk); if (oi !== "unutra") dodaj(o.id, 0, ime(o) + (oi === "preko" ? ": djelomično izvan iskopa, tlo nije uređeno" : ": izvan iskopa, tlo nije uređeno")); }
+    SL.plohe.forEach(function (pl) {
+      var nIn = u.filter(function (p) { return pip(p, pl.poligon); }).length;
+      if ((nIn > 0 && nIn < 4) || (nIn === 4 && sijeceRub(u, pl.poligon)) || (nIn === 0 && sijeceRub(u, pl.poligon))) dodaj(o.id, 1, ime(o) + " prelazi rub: " + pl.ime.replace("_", " ") + " (" + f(pl.visina_m, 1) + " m)");
+    });
+    var t = tloPod(o); o._tlo = t;
+    if (t.nagib90 != null && t.nagib90 > P.nagib_najvise_posto) dodaj(o.id, 1, ime(o) + ": nagib tla " + f(t.nagib90, 0) + " % (p90; najviše " + f(P.nagib_najvise_posto, 0) + " %), razlika " + f(t.zmax - t.zmin, 1) + " m");
+    if (o.vrsta === "kucica") zona.forEach(function (g) { var d = udaljenost(u, g.van); if (d < 3 - 0.005) dodaj(o.id, 1, ime(o) + (d === 0 ? " je u zoni nasipa" : ": " + f(d, 1) + " m od zone nasipa (preporuka 3 m)")); });
+  });
+  var lst = $("upozorenja"), lnap = $("napomene"); lst.innerHTML = ""; lnap.innerHTML = "";
+  UPOZ.forEach(function (w) {
+    var li = document.createElement("li"); li.textContent = w.tekst; if (w.razina === 2) li.className = "crveno";
+    li.onclick = function () { ODABIR = { kat: "objekti", id: w.id }; var e = nadjiOdabrano(); if (e) { POGLED.cx = e.x; POGLED.cy = e.y; POGLED.s = Math.max(POGLED.s, 6); oznaci("prikaz"); }
+      if (!ROOT.classList.contains("siroko")) postaviPlocu(false); panel(); crtaj(); oznaci("stanje"); };
+    (w.razina === 0 ? lnap : lst).appendChild(li);
+  });
+  $("brUpoz").textContent = "(" + brojUpozorenja() + ")"; $("brNap").textContent = "(" + brojNapomena() + ")";
+}
+function brojUpozorenja() { return UPOZ.filter(function (w) { return w.razina > 0; }).length; }
+function brojNapomena() { return UPOZ.filter(function (w) { return w.razina === 0; }).length; }
+
+// ======================================================================= zbroj
+function izracunajZbroj() {
+  var z = { kucica: {}, kucica_ukupno: 0, parkirnih_mjesta: 0, ceste_m: 0, staze_m: 0, ograde_m: 0, povrsina_objekata_m2: 0, povrsina_cesta_staza_m2: 0, rasvjeta: 0, stabala: 0 };
+  Object.keys(TIPOVI).forEach(function (k) { z.kucica[k] = 0; });
+  STANJE.objekti.forEach(function (o) {
+    if (o.vrsta === "kucica") { z.kucica[o.tip] = (z.kucica[o.tip] || 0) + 1; z.kucica_ukupno++; }
+    if (o.vrsta === "parking") z.parkirnih_mjesta += parkingMjesta(o);
+    z.povrsina_objekata_m2 += o.sirina * o.duljina;
+  });
+  STANJE.linije.forEach(function (l) { var L = duljinaCrte(l.tocke); if (l.vrsta === "cesta") z.ceste_m += L; else z.staze_m += L; z.povrsina_cesta_staza_m2 += L * l.sirina; });
+  STANJE.ograde.forEach(function (g) { z.ograde_m += duljinaCrte(g.tocke); });
+  STANJE.tocke.forEach(function (t) { if (t.vrsta === "stablo") z.stabala++; else z.rasvjeta++; });
+  z.povrsina_zemljista_m2 = SL.zemljiste.povrsina_m2;
+  z.povrsina_iskopa_m2 = SL.iskop.povrsina_m2;
+  z.zauzeto_m2 = z.povrsina_objekata_m2 + z.povrsina_cesta_staza_m2;
+  z.zauzeto_zemljiste_posto = 100 * z.zauzeto_m2 / z.povrsina_zemljista_m2;
+  z.zauzeto_iskop_posto = 100 * z.zauzeto_m2 / z.povrsina_iskopa_m2;
+  return z;
+}
+function zbroj() {
+  var z = izracunajZbroj(), r = [];
+  Object.keys(TIPOVI).forEach(function (k) { r.push(["<span class=boja style='background:" + TIPOVI[k].boja + "'></span>kućice, " + TIPOVI[k].naziv, z.kucica[k] || 0]); });
+  r.push(["<b>kućica ukupno</b>", "<b>" + z.kucica_ukupno + "</b>"]);
+  r.push(["parkirnih mjesta (" + f(STANJE.postavke.parking_mjesto_m[0], 1) + " × " + f(STANJE.postavke.parking_mjesto_m[1], 1) + " m)", z.parkirnih_mjesta]);
+  r.push(["ceste", f(z.ceste_m, 1) + " m"]); r.push(["staze", f(z.staze_m, 1) + " m"]); r.push(["ograda", f(z.ograde_m, 1) + " m"]);
+  r.push(["stupovi rasvjete / stabla", z.rasvjeta + " / " + z.stabala]);
+  r.push(["objekti (tlocrt)", f(z.povrsina_objekata_m2, 0) + " m²"]); r.push(["ceste i staze", f(z.povrsina_cesta_staza_m2, 0) + " m²"]);
+  r.push(["<b>zauzeto / zemljište</b>", "<b>" + f(z.zauzeto_m2, 0) + " / " + f(z.povrsina_zemljista_m2, 0) + " m² = " + f(z.zauzeto_zemljiste_posto, 1) + " %</b>"]);
+  r.push(["<b>zauzeto / iskop</b>", "<b>" + f(z.zauzeto_m2, 0) + " / " + f(z.povrsina_iskopa_m2, 0) + " m² = " + f(z.zauzeto_iskop_posto, 1) + " %</b>"]);
+  $("zbroj").innerHTML = r.map(function (x) { return "<tr><td>" + x[0] + "</td><td>" + x[1] + "</td></tr>"; }).join("");
+}
+
+// ======================================================================= ploča „Odabrano”
+function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/'/g, "&#39;").replace(/"/g, "&quot;"); }
+function polje(lbl, kljuc, e, opc) {
+  opc = opc || {}; var v = e[kljuc];
+  if (opc.izbor) return "<div class=red><span class=oz>" + lbl + "</span><select data-k='" + kljuc + "' aria-label='" + lbl + "'>" + opc.izbor.map(function (o) { return "<option value='" + o[0] + "'" + (o[0] === v ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></div>";
+  if (opc.tekst) return "<div class=red><span class=oz>" + lbl + "</span><input type=text data-k='" + kljuc + "' aria-label='" + lbl + "' value='" + esc(v) + "'></div>";
+  return "<div class=red><span class=oz>" + lbl + "</span><input type=number data-k='" + kljuc + "' aria-label='" + lbl + "' step='" + (opc.korak || 0.1) + "' value='" + v + "'>" + (opc.jed ? " " + opc.jed : "") + "</div>";
+}
+function panel() {
+  var e = nadjiOdabrano(), h = "";
+  if (!e) { $("odabrano").innerHTML = "<span class=sitno>ništa (" + (TOUCH ? "dodir" : "klik") + " na element u alatu Odaberi)</span>"; return; }
+  var kat = ODABIR.kat;
+  if (kat === "objekti") {
+    h += "<div class=red><span class=oz>vrsta</span><b>" + VRSTE[e.vrsta].naziv + "</b>&nbsp;<span class=sitno>" + esc(e.id) + "</span></div>";
+    if (e.vrsta === "kucica") h += polje("tip", "tip", e, { izbor: Object.keys(TIPOVI).map(function (k) { return [k, TIPOVI[k].naziv]; }) });
+    h += polje("naziv", "naziv", e, { tekst: true }) + polje("x (istok)", "x", e, { jed: "m" }) + polje("y (sjever)", "y", e, { jed: "m" });
+    h += "<div class=red><span class=oz>kut</span><input type=number data-k='kut' aria-label='kut' step='5' value='" + e.kut + "'> °<button type=button class='gumb ikona okvir' data-a='zl' title='Shift+R' aria-label='zakreni 5° ulijevo'>↺</button><button type=button class='gumb ikona okvir' data-a='zd' title='R' aria-label='zakreni 5° udesno'>↻</button></div>";
+    h += polje("širina", "sirina", e, { jed: "m", korak: 0.5 }) + polje(e.vrsta === "kucica" ? "duljina (pogled)" : "duljina", "duljina", e, { jed: "m", korak: 0.5 });
+    var t = e._tlo || tloPod(e);
+    h += "<div class=red><span class=oz>tlo</span><span class=vr>z " + f(t.zs, 2) + " m (" + f(t.zmin, 1) + " do " + f(t.zmax, 1) + "), nagib p90 " + f(t.nagib90, 0) + " %</span></div>";
+    h += "<div class=red><span class=oz>površina</span><span class=vr>" + f(e.sirina * e.duljina, 1) + " m²" + (e.vrsta === "parking" ? ", " + parkingMjesta(e) + " mjesta" : "") + "</span></div>";
+  } else if (kat === "linije") {
+    h += polje("vrsta", "vrsta", e, { izbor: [["cesta", "cesta"], ["staza", "staza"]] }) + polje("naziv", "naziv", e, { tekst: true }) + polje("širina", "sirina", e, { jed: "m", korak: 0.5 });
+    h += "<div class=red><span class=oz>duljina</span><span class=vr>" + f(duljinaCrte(e.tocke), 1) + " m, " + e.tocke.length + " točaka</span></div>";
+    if (ODABIR.vrh != null && e.tocke[ODABIR.vrh]) { var p = e.tocke[ODABIR.vrh]; h += "<div class=red><span class=oz>točka " + (ODABIR.vrh + 1) + "</span><span class=vr>" + f(p[0], 2) + ", " + f(p[1], 2) + " m, tlo " + f(visina(p[0], p[1]), 2) + " m</span></div>"; }
+  } else if (kat === "ograde") {
+    h += "<div class=red><span class=oz>ograda</span><span class=vr>" + f(duljinaCrte(e.tocke), 1) + " m, " + e.tocke.length + " točaka</span></div>";
+  } else if (kat === "ulazi") {
+    h += polje("naziv", "naziv", e, { tekst: true }) + "<div class=red><span class=oz>položaj</span><span class=vr>" + f(e.x, 2) + ", " + f(e.y, 2) + " m</span></div>";
+    var g = najblizeNaGranici([e.x, e.y]); h += "<div class=red><span class=oz>do ruba</span><span class=vr>" + f(Math.hypot(g[0] - e.x, g[1] - e.y), 2) + " m</span></div>";
+  } else {
+    h += polje("vrsta", "vrsta", e, { izbor: [["rasvjeta", "stup rasvjete"], ["stablo", "stablo"]] }) + "<div class=red><span class=oz>položaj</span><span class=vr>" + f(e.x, 2) + ", " + f(e.y, 2) + " m</span></div>";
+  }
+  h += "<div class=gumbi><button type=button class='gumb okvir' data-a='um' title='Cmd/Ctrl+D' data-test='umnozi'>Umnoži</button><button type=button class='gumb okvir opasno' data-a='ob' title='Delete / ⌫, desni klik ili dugi dodir' data-test='obrisi'>Obriši</button>" +
+    (e.tocke && ODABIR.vrh != null && e.tocke.length > 2 ? "<button type=button class='gumb okvir' data-a='ot' title='Alt+klik na točku' data-test='obrisi-tocku'>Obriši točku</button>" : "") + "</div>";
+  var el = $("odabrano"); el.innerHTML = h;
+  el.querySelectorAll("[data-k]").forEach(function (inp) {
+    inp.addEventListener("change", function () {
+      var k = inp.dataset.k, v = inp.type === "number" ? +inp.value : inp.value;
+      if (inp.type === "number" && (inp.value === "" || !isFinite(v))) return panel();
+      if ((k === "sirina" || k === "duljina") && v <= 0) return panel();
+      promijeni(function () { e[k] = k === "kut" ? norm(v) : (inp.type === "number" ? cm(v) : v); if (k === "kut") STANJE._kut = e.kut; if (k === "vrsta" && kat === "linije") e.sirina = v === "cesta" ? DEF.cesta_m : DEF.staza_m; });
+    });
+  });
+  el.querySelectorAll("[data-a]").forEach(function (b) { b.onclick = function () { ({ zl: function () { zakreni(-DEF.korak_kuta_st); }, zd: function () { zakreni(DEF.korak_kuta_st); }, um: umnozi, ob: obrisiElement, ot: obrisiTocku })[b.dataset.a](); }; });
+}
+
+// ======================================================================= zapis varijante (isti format kao alat na Macu; čita ga k102 bez izmjena)
+function zapisVarijante() {
+  var v = JSON.parse(snimka()); delete v._kut;
+  v.format = "kaskade-raspored"; v.verzija_formata = 1; v.ime = $("imeVarijante").value.trim(); v.opis = $("opisVarijante").value;
+  v.spremljeno = new Date().toISOString();
+  v.podloga = { scena: POD.scena, okvir_m: POD.okvir_m, m_po_px: POD.m_po_px };
+  v.objekti.forEach(function (o) {
+    var t = tloPod(o);
+    o.tlocrt = uglovi(o).map(function (p) { return [cm(p[0]), cm(p[1])]; });
+    o.z_tla = t.zs == null ? null : cm(t.zs); o.z_tla_min = isFinite(t.zmin) ? cm(t.zmin) : null; o.z_tla_max = isFinite(t.zmax) ? cm(t.zmax) : null;
+    if (o.vrsta === "parking") o.mjesta = parkingMjesta(o);
+  });
+  v.linije.forEach(function (l) { l.duljina_m = cm(duljinaCrte(l.tocke)); l.z_tla = l.tocke.map(function (p) { var z = visina(p[0], p[1]); return z == null ? null : cm(z); }); });
+  v.ograde.forEach(function (g) { g.duljina_m = cm(duljinaCrte(g.tocke)); });
+  v.zbroj = izracunajZbroj(); Object.keys(v.zbroj).forEach(function (k) { if (typeof v.zbroj[k] === "number") v.zbroj[k] = cm(v.zbroj[k]); });
+  v.upozorenja = UPOZ.filter(function (w) { return w.razina > 0; }).map(function (w) { return { id: w.id, razina: w.razina === 2 ? "preklapanje ili razmak" : "granica zemljišta, rub, nagib ili zona", tekst: w.tekst }; });
+  v.napomene = UPOZ.filter(function (w) { return w.razina === 0; }).map(function (w) { return { id: w.id, tekst: w.tekst }; });
+  return v;
+}
+var IME_UZORAK = /^[a-z0-9][a-z0-9_\-]{0,59}$/;
+// legenda slike plana (Naredba 7b): samo uključeni slojevi i ono što varijanta stvarno sadrži, iste boje kao na zaslonu
+function stavkeLegende() {
+  var L = [], ima = function (fn) { return STANJE.objekti.some(fn); }, vrste = {};
+  if (SLOJEVI.zemljiste) L.push({ crta: GRANICE.zemljiste, tekst: "granica zemljišta" });
+  if (SLOJEVI.iskop) L.push({ crta: GRANICE.iskop, tekst: "granica iskopa" });
+  if (SLOJEVI.plohe) L.push({ crta: { boja: "#f2c14e", sirina: 1.6, crtice: [], obrub: "rgba(60,40,0,.55)", obrubSirina: 3.2 }, tekst: "rub terase / platoa" });
+  if (SLOJEVI.ceste) L.push({ crta: { boja: "rgba(60,60,60,.7)", sirina: 1, crtice: [6, 4], obrub: "rgba(230,230,230,.8)", obrubSirina: 5 }, tekst: "postojeća cesta" });
+  if (SLOJEVI.zona) L.push({ ploha: "rgba(90,170,70,.28)", rub: "rgba(40,120,30,.9)", tekst: "zona nasipa (bez kućica)" });
+  if (SLOJEVI.voda) L.push({ ploha: "rgba(70,140,200,.25)", rub: "rgba(40,110,170,.6)", tekst: "voda, pojas 10 / 20 m (pretpostavka)" });
+  Object.keys(TIPOVI).forEach(function (k) { if (ima(function (o) { return o.vrsta === "kucica" && o.tip === k; })) L.push({ ploha: TIPOVI[k].boja, rub: "#111", tekst: "kućica " + TIPOVI[k].naziv }); });
+  STANJE.objekti.forEach(function (o) { if (o.vrsta !== "kucica") vrste[o.vrsta] = 1; });
+  Object.keys(VRSTE).forEach(function (k) { if (vrste[k]) L.push({ ploha: VRSTE[k].boja, rub: "#111", tekst: VRSTE[k].naziv }); });
+  ["cesta", "staza"].forEach(function (k) { if (STANJE.linije.some(function (l) { return l.vrsta === k; })) L.push({ crta: { boja: LIN_BOJA[k], sirina: 5, crtice: [], obrub: "rgba(0,0,0,0)", obrubSirina: 0 }, tekst: k === "cesta" ? "nova cesta" : "staza" }); });
+  if (STANJE.ulazi.length) L.push({ ulaz: true, tekst: "ulaz" });
+  if (UPOZ.some(function (w) { return w.razina === 2; })) L.push({ ploha: "rgba(0,0,0,0)", rub: "#e0241b", debljina: 3, tekst: "preklapanje ili razmak" });
+  if (UPOZ.some(function (w) { return w.razina === 1; })) L.push({ ploha: "rgba(0,0,0,0)", rub: "#ff9d00", debljina: 3, tekst: "upozorenje (granica zemljišta, rub, nagib, zona)" });
+  if (UPOZ.some(function (w) { return w.razina === 0; })) L.push({ ploha: "rgba(0,0,0,0)", rub: BOJA_NAPOMENE, debljina: 1.6, crtice: [4, 3], tekst: "napomena: izvan iskopa, tlo nije uređeno" });
+  return L;
+}
+function rasporedLegende(x, L, Wp) {  // položaji stavki u redovima (x je kontekst s postavljenim fontom)
+  var red = 0, px = 16, poz = [];
+  L.forEach(function (s) { var w = 34 + x.measureText(s.tekst).width + 22; if (px + w > Wp - 16 && px > 16) { red++; px = 16; } poz.push({ s: s, x: px, red: red }); px += w; });
+  return { poz: poz, redova: red + 1 };
+}
+function crtajStavku(x, s, px, py) {  // py = sredina retka
+  if (s.crta) {
+    x.lineCap = "butt"; x.beginPath(); x.moveTo(px, py); x.lineTo(px + 28, py);
+    if (s.crta.obrubSirina) { x.strokeStyle = s.crta.obrub; x.lineWidth = s.crta.obrubSirina; x.setLineDash([]); x.stroke(); }
+    x.strokeStyle = s.crta.boja; x.lineWidth = s.crta.sirina; x.setLineDash(s.crta.crtice); x.stroke(); x.setLineDash([]);
+  } else if (s.ulaz) {
+    x.fillStyle = "#d0312d"; x.strokeStyle = "#555"; x.lineWidth = 1; x.beginPath(); x.moveTo(px + 14, py - 8); x.lineTo(px + 21, py + 6); x.lineTo(px + 7, py + 6); x.closePath(); x.fill(); x.stroke();
+  } else {
+    x.fillStyle = s.ploha; x.fillRect(px + 4, py - 7, 20, 14); x.strokeStyle = s.rub; x.lineWidth = s.debljina || 1; x.setLineDash(s.crtice || []); x.strokeRect(px + 4, py - 7, 20, 14); x.setLineDash([]);
+  }
+  x.fillStyle = "#222"; x.fillText(s.tekst, px + 34, py + 4.5);
+}
+function platnoPlana() {   // kao slikaVarijante u alatu na Macu (1 px = 0,16 m, legenda, zbroj, napomena)
+  var o = POD.okvir_m, s = 1 / 0.16, Wp = Math.round((o[2] - o[0]) * s), Hp = Math.round((o[3] - o[1]) * s);
+  var c = document.createElement("canvas"), x = c.getContext("2d"), L = stavkeLegende();
+  x.font = "13px sans-serif"; var RL = rasporedLegende(x, L, Wp), traka = 74 + 22 * RL.redova;
+  c.width = Wp; c.height = Hp + traka; x = c.getContext("2d");
+  x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);  // JPEG nema prozirnosti
+  var v = { cx: (o[0] + o[2]) / 2, cy: (o[1] + o[3]) / 2, s: s, W: Wp, H: Hp };
+  crtajSlojeve(x, v); crtajRaspored(x, v);
+  // mjerilo 50 m i sjever
+  x.fillStyle = "rgba(255,255,255,.88)"; x.fillRect(16, Hp - 54, 50 * s + 24, 40); x.fillStyle = "#222"; x.fillRect(28, Hp - 30, 50 * s, 5); x.font = "bold 14px sans-serif"; x.fillText("50 m", 28 + 25 * s - 16, Hp - 36);
+  x.fillStyle = "rgba(255,255,255,.88)"; x.fillRect(16, 16, 40, 56); x.fillStyle = "#222"; x.beginPath(); x.moveTo(36, 22); x.lineTo(46, 52); x.lineTo(36, 45); x.lineTo(26, 52); x.closePath(); x.fill(); x.fillText("S", 31, 68);
+  x.fillStyle = "#fff"; x.fillRect(0, Hp, Wp, traka); x.fillStyle = "#222"; x.font = "bold 16px sans-serif";
+  var z = izracunajZbroj();
+  x.fillText("Kaskade · raspored · varijanta " + ($("imeVarijante").value || ""), 16, Hp + 24);
+  x.font = "13px sans-serif";
+  x.fillText("kućice " + z.kucica_ukupno + " (" + Object.keys(TIPOVI).map(function (k) { return TIPOVI[k].naziv + " " + (z.kucica[k] || 0); }).join(", ") + ") · parkirnih mjesta " + z.parkirnih_mjesta + " · ceste " + f(z.ceste_m, 0) + " m · staze " + f(z.staze_m, 0) + " m · zauzeto " + f(z.zauzeto_m2, 0) + " m²: " + f(z.zauzeto_zemljiste_posto, 1) + " % zemljišta (" + f(z.povrsina_zemljista_m2, 0) + " m²), " + f(z.zauzeto_iskop_posto, 1) + " % iskopa (" + f(z.povrsina_iskopa_m2, 0) + " m²) · upozorenja " + brojUpozorenja() + " · napomene " + brojNapomena(), 16, Hp + 44);
+  RL.poz.forEach(function (q) { crtajStavku(x, q.s, q.x, Hp + 62 + 22 * q.red); });
+  x.fillStyle = "#666"; x.fillText("Vizualizacija postojećeg stanja i okolice, privremeni teren. Nije odobren projekt. Mjerilo 1 px = 0,16 m, sjever gore.", 16, Hp + traka - 8);
+  return c;
+}
+function bezMetapodataka(b) {   // JPEG bez APP1 do APP15 (EXIF, XMP, ICC) i komentara, bez ponovnog kodiranja (kao k101)
+  if (b[0] !== 0xFF || b[1] !== 0xD8) return [b];
+  var d = [b.subarray(0, 2)], i = 2;
+  while (i + 4 <= b.length && b[i] === 0xFF) {
+    var m = b[i + 1], L = (b[i + 2] << 8) | b[i + 3];
+    if (m === 0xDA) break;
+    if (!((m >= 0xE1 && m <= 0xEF) || m === 0xFE)) d.push(b.subarray(i, i + 2 + L));
+    i += 2 + L;
+  }
+  d.push(b.subarray(i)); return d;
+}
+function preuzmiDatoteku(blob, ime) {
+  var u = URL.createObjectURL(blob), a = document.createElement("a");
+  a.href = u; a.download = ime; a.hidden = true; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
+}
+function preuzmiSliku() {
+  if (CRTANJE) zavrsiCrtanje();
+  var ime = $("imeVarijante").value.trim(); if (!IME_UZORAK.test(ime)) ime = "raspored";
+  poruka("Izrađujem sliku plana …");
+  return new Promise(function (ok) {
+    platnoPlana().toBlob(function (b) {
+      if (!b) { poruka("Slika plana se nije mogla izraditi.", true); ok(null); return; }
+      b.arrayBuffer().then(function (ab) {
+        var c = new Blob(bezMetapodataka(new Uint8Array(ab)), { type: "image/jpeg" });
+        preuzmiDatoteku(c, ime + ".jpg"); poruka("Preuzeta slika plana: " + ime + ".jpg (1 px = 0,16 m, s legendom)"); ok(c.size);
+      });
+    }, "image/jpeg", 0.9);
+  });
+}
+
+// ======================================================================= varijante: sa stranice (varijante/*.json) i spremljene u ovom pregledniku
+function citajSpremljene() { try { var d = JSON.parse(lsGet("varijante") || "null"); return d && d.v === 1 && d.popis ? d.popis : {}; } catch (e) { return {}; } }
+function popisVarijanti(odaberi) {
+  var sp = citajSpremljene(), s = $("popisVarijanti"), prije = s.value, imena = Object.keys(sp).sort(), h = "";
+  if (VARIJANTE.length) h += "<optgroup label='na stranici'>" + VARIJANTE.map(function (v) { return "<option value='s:" + esc(v.ime) + "'>" + esc(v.ime) + " (" + v.objekata + ")</option>"; }).join("") + "</optgroup>";
+  h += "<optgroup label='spremljene u ovom pregledniku'>" + (imena.length ? imena.map(function (k) { return "<option value='p:" + esc(k) + "'>" + esc(k) + " (" + sp[k].objekata + ")</option>"; }).join("") : "<option value='' disabled>(još nijedna)</option>") + "</optgroup>";
+  s.innerHTML = h; s.value = odaberi || prije; if (!s.value) s.selectedIndex = 0;
+}
+function spremi() {
+  var ime = $("imeVarijante").value.trim();
+  if (!IME_UZORAK.test(ime)) { poruka("Ime varijante: mala slova, brojke, _ i - (bez razmaka i dijakritika), najviše 60 znakova.", true); postaviPlocu(true); $("imeVarijante").focus(); return null; }
+  if (VARIJANTE.some(function (v) { return v.ime === ime; })) { poruka("Ime „" + ime + "” ima varijanta sa stranice: spremi pod drugim imenom.", true); postaviPlocu(true); $("imeVarijante").focus(); return null; }
+  if (CRTANJE) zavrsiCrtanje();
+  STANJE.ime = ime;
+  var sp = citajSpremljene(), bilo = !!sp[ime], z = JSON.parse(snimka()); delete z._kut;
+  sp[ime] = { spremljeno: new Date().toISOString(), objekata: z.objekti.length, zapis: z };
+  try { localStorage.setItem(KLJUC + ".varijante", JSON.stringify({ v: 1, popis: sp })); }
+  catch (e) { poruka("Preglednik nema mjesta za spremanje (" + ((e && e.name) || e) + "): preuzmi varijantu kao datoteku.", true); return null; }
+  oznaci("stanje"); popisVarijanti("p:" + ime);
+  poruka("Spremljeno u ovaj preglednik: " + ime + (bilo ? " (zamijenjena ranije spremljena pod istim imenom)" : ""));
+  return ime;
+}
+function otvori(vr) {
+  vr = vr || $("popisVarijanti").value; if (!vr) return Promise.resolve(null);
+  var ime = vr.slice(2), sa = vr.charAt(0) === "s";
+  return (sa ? ucitajJson("varijante/" + encodeURIComponent(ime) + ".json") : Promise.resolve((citajSpremljene()[ime] || {}).zapis))
+    .then(function (v) {
+      var g = ispravnaVarijanta(v); if (g) throw new Error(g);
+      CRTANJE = null; zapamti(); postaviStanje(v); poslije(); popisVarijanti(vr);
+      poruka("Otvoreno: " + ime + (sa ? " (varijanta sa stranice)" : " (spremljena u ovom pregledniku)") + ". Poništi vraća prethodno stanje.");
+      return v;
+    }).catch(function (e) { poruka("Varijanta se nije otvorila: " + ((e && e.message) || e), true); return null; });
+}
+
+// ======================================================================= poveznica: varijanta zapisana u samoj poveznici (iza #, ne ide poslužitelju)
+function b64u(b) { var s = ""; for (var i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+function odB64u(t) { t = t.replace(/-/g, "+").replace(/_/g, "/"); while (t.length % 4) t += "="; var s = atob(t), b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
+function sazmi(tekst) {
+  var b = new TextEncoder().encode(tekst);
+  if (!window.CompressionStream) return Promise.resolve("j" + b64u(b));
+  return new Response(new Blob([b]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer().then(function (a) { return "z" + b64u(new Uint8Array(a)); });
+}
+function raspakiraj(t) {
+  var b = odB64u(t.slice(1));
+  if (t.charAt(0) === "j") return Promise.resolve(new TextDecoder().decode(b));
+  if (!window.DecompressionStream) return Promise.reject(new Error("ovaj preglednik ne zna raspakirati poveznicu"));
+  return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate"))).text();
+}
+function poveznica() {
+  if (CRTANJE) zavrsiCrtanje();
+  var v = JSON.parse(snimka()); delete v._kut; v.ime = $("imeVarijante").value.trim() || v.ime;
+  return sazmi(JSON.stringify(v)).then(function (z) {
+    var u = location.href.split("#")[0] + "#v=" + z;
+    $("poveznicaTekst").value = u; $("povInfo").textContent = (u.length / 1000).toFixed(1).replace(".", ",") + " tisuća znakova";
+    if (!$("dlgPoveznica").open) $("dlgPoveznica").showModal();
+    $("poveznicaTekst").select(); return u;
+  });
+}
+function izPoveznice() {
+  var m = /^#v=([jz][A-Za-z0-9_-]+)$/.exec(location.hash); if (!m) return Promise.resolve(false);
+  try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { }
+  return raspakiraj(m[1]).then(function (t) { return ucitajTekst(t, null); })
+    .catch(function (e) { poruka("Poveznica se ne može pročitati: " + ((e && e.message) || e), true); return false; });
+}
+
+// ======================================================================= druge kartice istog preglednika: promjena stanja i popisa varijanti stiže ovamo
+function osvjeziBezSpremanja() { zatvoriIzbornik(); provjeri(); panel(); zbroj(); gumbiPovijesti(); opcije(); crtaj(); }
+addEventListener("storage", function (e) {
+  if (!e.key || e.key.indexOf(KLJUC + ".") !== 0 || !window.ALAT.spreman) return;
+  var k = e.key.slice(KLJUC.length + 1);
+  if (k === "varijante") { popisVarijanti(); return; }
+  if (VUCE || CRTANJE) return;   // u ovoj kartici upravo se nešto radi: ne prekida se
+  if (k === "povijest") { var h = citajPovijest(e.newValue); if (h) { POVIJEST = h.p.slice(-NAJVISE_KORAKA); NAPRIJED = h.n; gumbiPovijesti(); } return; }
+  if (k !== "stanje" || !e.newValue) return;
+  var s; try { s = JSON.parse(e.newValue); } catch (x) { return; }
+  if (!s || s.v !== 1 || !ispravnoStanje(s.stanje) || JSON.stringify(s.stanje) === snimka()) return;
+  STANJE = s.stanje; STANJE.tipovi_kucica = STANJE.tipovi_kucica || { standard: { naziv: "standard" }, premium: { naziv: "premium" }, obiteljska: { naziv: "obiteljska" } };
+  provjeriOdabir(); uPolja(); osvjeziBezSpremanja();
+  poruka("Preuzeta promjena iz druge kartice ovog preglednika.");
+});
+
+function preuzmi() {
+  var ime = $("imeVarijante").value.trim();
+  if (!IME_UZORAK.test(ime)) { poruka("Ime varijante: mala slova, brojke, _ i - (bez razmaka i dijakritika), najviše 60 znakova.", true); postaviPlocu(true); $("imeVarijante").focus(); return null; }
+  if (CRTANJE) zavrsiCrtanje();
+  STANJE.ime = ime; $("imeVarijante").value = ime; oznaci("stanje");
+  var v = zapisVarijante();
+  preuzmiDatoteku(new Blob([JSON.stringify(v, null, 1)], { type: "application/json" }), ime + ".json");
+  poruka("Preuzeto: " + ime + ".json");
+  return v;
+}
+function ispravnaVarijanta(v) {   // ista pravila kao k102 (format, polja objekata, linije)
+  if (!v || v.format !== "kaskade-raspored" || v.verzija_formata !== 1) return "nije varijanta rasporeda (format kaskade-raspored, verzija 1)";
+  var br = function (x) { return typeof x === "number" && isFinite(x); };
+  if (!Array.isArray(v.objekti || [])) return "objekti";
+  for (var i = 0; i < (v.objekti || []).length; i++) { var o = v.objekti[i]; if (!o || !VRSTE[o.vrsta] || !br(o.x) || !br(o.y) || !br(o.kut) || !(o.sirina > 0) || !(o.duljina > 0)) return "objekt " + (o && o.id); }
+  var ln = [].concat(v.linije || [], v.ograde || []);
+  for (i = 0; i < ln.length; i++) { var l = ln[i]; if (!l || !Array.isArray(l.tocke) || l.tocke.length < 2 || l.tocke.some(function (p) { return !Array.isArray(p) || !br(p[0]) || !br(p[1]); })) return "linija " + (l && l.id); }
+  var tt = [].concat(v.ulazi || [], v.tocke || []);
+  for (i = 0; i < tt.length; i++) if (!tt[i] || !br(tt[i].x) || !br(tt[i].y)) return "točka " + (tt[i] && tt[i].id);
+  return "";
+}
+function ucitajTekst(t, imeDat) {
+  var v; try { v = JSON.parse(t); } catch (e) { poruka(imeDat == null ? "Poveznica je oštećena." : "Datoteka nije JSON: " + imeDat, true); return false; }
+  var g = ispravnaVarijanta(v); if (g) { poruka((imeDat == null ? "Poveznica" : "Datoteka") + " se ne može učitati (" + g + ")" + (imeDat == null ? "" : ": " + imeDat), true); return false; }
+  CRTANJE = null; zapamti(); postaviStanje(v); poslije();
+  poruka((imeDat == null ? "Učitano iz poveznice: " + (v.ime || "") : "Učitano iz datoteke: " + imeDat) + " (Poništi vraća prethodno stanje)");
+  return true;
+}
+function prazno(ime) { return { ime: ime, opis: "", sustav: SUSTAV, postavke: {}, tipovi_kucica: null }; }
+function sljedeceIme(ime) { var m = /^nova_(\d+)$/.exec(ime || ""); return "nova_" + (m ? +m[1] + 1 : 1); }
+// Novo: prazna varijanta (bez objekata, cesta, staza, ograda, ulaza i točaka); podloga, slojevi i pravila provjera ostaju. Traži potvrdu.
+function novo() {
+  if (!STANJE) return;
+  CRTANJE = null; alat("odaberi");
+  zapamti();
+  var ime = sljedeceIme(STANJE.ime), sp = citajSpremljene(); while (sp[ime]) ime = sljedeceIme(ime);
+  postaviStanje({ ime: ime, opis: "", sustav: STANJE.sustav || SUSTAV, postavke: kopija(STANJE.postavke), tipovi_kucica: STANJE.tipovi_kucica });
+  poslije();
+  poruka("Nova prazna varijanta „" + ime + "”: na tlocrtu nema ništa. Poništi vraća prethodnu.");
+}
+function postaviStanje(v) {
+  var s = { format: "kaskade-raspored", verzija_formata: 1, ime: v.ime || "", opis: v.opis || "", sustav: v.sustav || SUSTAV, postavke: Object.assign({
+    razmak_kucica_m: DEF.razmak_kucica_m, nagib_najvise_posto: DEF.nagib_najvise_posto, parking_mjesto_m: DEF.parking_mjesto_m.slice(), parking_prolaz_m: DEF.parking_prolaz_m }, v.postavke || {}),
+    tipovi_kucica: v.tipovi_kucica || { standard: { naziv: "standard" }, premium: { naziv: "premium" }, obiteljska: { naziv: "obiteljska" } },
+    objekti: [], linije: [], ograde: [], ulazi: [], tocke: [] };
+  (v.objekti || []).forEach(function (o) { s.objekti.push({ id: o.id, vrsta: o.vrsta, tip: o.tip, naziv: o.naziv || "", x: o.x, y: o.y, kut: o.kut, sirina: o.sirina, duljina: o.duljina, izvor: o.izvor }); });
+  s.objekti.forEach(function (o) { if (o.vrsta !== "kucica") delete o.tip; if (!o.izvor) delete o.izvor; });
+  (v.linije || []).forEach(function (l) { s.linije.push({ id: l.id, vrsta: l.vrsta, naziv: l.naziv || "", sirina: l.sirina, tocke: l.tocke.map(function (p) { return [p[0], p[1]]; }), izvor: l.izvor }); if (!l.izvor) delete s.linije[s.linije.length - 1].izvor; });
+  (v.ograde || []).forEach(function (g) { s.ograde.push({ id: g.id, naziv: g.naziv || "ograda", tocke: g.tocke.map(function (p) { return [p[0], p[1]]; }) }); });
+  (v.ulazi || []).forEach(function (u) { s.ulazi.push({ id: u.id, naziv: u.naziv, x: u.x, y: u.y }); });
+  (v.tocke || []).forEach(function (t) { s.tocke.push({ id: t.id, vrsta: t.vrsta, x: t.x, y: t.y }); });
+  STANJE = s; ODABIR = null; uPolja();
+}
+function uPolja() {   // polja ploče iz stanja (ime, opis, pravila provjera)
+  $("imeVarijante").value = STANJE.ime || ""; $("opisVarijante").value = STANJE.opis || "";
+  var p = STANJE.postavke; ["pRazmak", "pNagib", "pPmS", "pPmD", "pProlaz"].forEach(function (id, i) { $(id).value = [p.razmak_kucica_m, p.nagib_najvise_posto, p.parking_mjesto_m[0], p.parking_mjesto_m[1], p.parking_prolaz_m][i]; });
+}
+
+// ======================================================================= pamćenje stanja u pregledniku (localStorage, uz try/catch)
+// .stanje: varijanta, crta u tijeku, odabir; .povijest: koraci za Poništi / Vrati (redak po koraku); .prikaz: zum, položaj, slojevi, alat, ploča
+var PRVI_POSJET = false;   // nema spremljenog stanja: otvara se prva varijanta sa stranice
+var PAM = { stanje: false, povijest: false, prikaz: false, t: 0, ukljuceno: false, povijestKoraka: null, greska: null, javljeno: false };
+function oznaci(sto) { PAM[sto] = true; if (PAM.ukljuceno && !PAM.t) PAM.t = setTimeout(spremiSve, 150); }
+function lsGet(k) { try { return localStorage.getItem(KLJUC + "." + k); } catch (e) { return null; } }
+function prikazZaSpremanje() {
+  return { v: 1, pogled: { cx: POGLED.cx, cy: POGLED.cy, s: POGLED.s }, slojevi: SLOJEVI, alat: ALAT_, prozirnost: +$("prozirnost").value, ploca: !$("ploca").hidden,
+    nova: { tip: $("novaTip").value, sirina: +$("novaSir").value, duljina: +$("novaDul").value, vrsta: $("novaVrsta").value } };
+}
+function spremiPovijest() {
+  var od = 0, n = NAPRIJED;
+  for (;;) {
+    try { localStorage.setItem(KLJUC + ".povijest", "1\n" + POVIJEST.slice(od).join("\n") + "\n|\n" + n.join("\n")); PAM.povijestKoraka = POVIJEST.length - od; return; }
+    catch (e) {   // nema mjesta: spremaju se samo noviji koraci (u ovoj kartici Poništi i dalje ima sve)
+      if (od < POVIJEST.length) od = Math.min(POVIJEST.length, od + Math.max(1, Math.ceil((POVIJEST.length - od) / 2)));
+      else if (n.length) n = [];
+      else { try { localStorage.removeItem(KLJUC + ".povijest"); } catch (x) { } PAM.povijestKoraka = 0; throw e; }
+    }
+  }
+}
+function spremiSve() {
+  clearTimeout(PAM.t); PAM.t = 0;
+  if (!PAM.ukljuceno || !STANJE) return;
+  try {
+    if (PAM.stanje) { PAM.stanje = false; localStorage.setItem(KLJUC + ".stanje", JSON.stringify({ v: 1, stanje: STANJE, crtanje: CRTANJE, odabir: ODABIR }, bezTlo)); }
+    if (PAM.prikaz) { PAM.prikaz = false; localStorage.setItem(KLJUC + ".prikaz", JSON.stringify(prikazZaSpremanje())); }
+    if (PAM.povijest) { PAM.povijest = false; spremiPovijest(); if (PAM.povijestKoraka < POVIJEST.length && !PAM.javljeno) { PAM.javljeno = true; poruka("Preglednik nema mjesta za cijelu povijest: nakon ponovnog otvaranja Poništi ima " + PAM.povijestKoraka + " koraka."); } }
+    PAM.greska = null;
+  } catch (e) {
+    PAM.greska = String((e && e.name) || e);
+    if (!PAM.javljeno) { PAM.javljeno = true; poruka("Preglednik ne dopušta spremanje stanja (" + PAM.greska + "): preuzmi varijantu da je sačuvaš.", true); }
+  }
+}
+function citajPovijest(t) {
+  if (!t || t.slice(0, 2) !== "1\n") return null;
+  var d = t.slice(2).split("\n|\n"); if (d.length !== 2) return null;
+  var red = function (s) { return s.split("\n").filter(function (x) { return x.charAt(0) === "{"; }); };
+  return { p: red(d[0]), n: red(d[1]) };
+}
+function ispravnoStanje(s) {
+  return s && s.format === "kaskade-raspored" && ["objekti", "linije", "ograde", "ulazi", "tocke"].every(function (k) { return Array.isArray(s[k]); }) &&
+    s.postavke && Array.isArray(s.postavke.parking_mjesto_m) && !ispravnaVarijanta(s);
+}
+function vratiSpremljeno() {   // vraća true ako je vraćen i prikaz (zum i položaj)
+  var s = null, p = null, h = citajPovijest(lsGet("povijest"));
+  try { s = JSON.parse(lsGet("stanje") || "null"); } catch (e) { s = { pokvareno: 1 }; }
+  try { p = JSON.parse(lsGet("prikaz") || "null"); } catch (e) { p = null; }
+  if (s && s.v === 1 && ispravnoStanje(s.stanje)) {
+    STANJE = s.stanje; STANJE.tipovi_kucica = STANJE.tipovi_kucica || { standard: { naziv: "standard" }, premium: { naziv: "premium" }, obiteljska: { naziv: "obiteljska" } };
+    var c = s.crtanje; CRTANJE = c && Array.isArray(c.tocke) && c.tocke.length && ["cesta", "staza", "ograda"].indexOf(c.vrsta) >= 0 ? c : null;
+    ODABIR = s.odabir && s.odabir.kat ? s.odabir : null; provjeriOdabir(); uPolja();
+    if (h) { POVIJEST = h.p.slice(-NAJVISE_KORAKA); NAPRIJED = h.n; }
+  } else {
+    postaviStanje(prazno("nova_1")); PRVI_POSJET = !s;
+    if (s) poruka("Spremljeno stanje se nije moglo pročitati; počinje prazan tlocrt.", true);
+  }
+  if (!p || p.v !== 1) return false;
+  Object.keys(SLOJEVI).forEach(function (k) { if (p.slojevi && typeof p.slojevi[k] === "boolean") SLOJEVI[k] = p.slojevi[k]; });
+  if (ALATI.indexOf(p.alat) >= 0) ALAT_ = p.alat;
+  if (isFinite(p.prozirnost)) $("prozirnost").value = p.prozirnost;
+  if (typeof p.ploca === "boolean") postaviPlocu(p.ploca, true);
+  if (p.nova) { if (TIPOVI[p.nova.tip]) $("novaTip").value = p.nova.tip; if (p.nova.sirina > 0) $("novaSir").value = p.nova.sirina; if (p.nova.duljina > 0) $("novaDul").value = p.nova.duljina; if (VRSTE[p.nova.vrsta] && p.nova.vrsta !== "kucica") $("novaVrsta").value = p.nova.vrsta; }
+  var g = p.pogled;
+  if (g && isFinite(g.cx) && isFinite(g.cy) && g.s > 0) { POGLED.cx = g.cx; POGLED.cy = g.cy; POGLED.s = stegniS(g.s); return true; }
+  return false;
+}
+addEventListener("pagehide", spremiSve);
+document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") spremiSve(); });
+
+// ======================================================================= raspored sučelja
+function postaviPlocu(otv, bezSpremanja) {
+  $("ploca").hidden = !otv; var b = $("btnPloca"); b.setAttribute("aria-expanded", String(otv)); b.setAttribute("aria-pressed", String(otv));
+  ROOT.classList.toggle("ploca-otvorena", otv); if (!bezSpremanja) oznaci("prikaz");
+}
+function mjeriDno() { var h = $("dno").offsetHeight; $("pozornica").style.setProperty("--dno", h + "px"); }
+function rubTrake() { var t = $("traka"), pre = t.scrollWidth > t.clientWidth + 1;
+  t.classList.toggle("dalje-l", pre && t.scrollLeft > 2); t.classList.toggle("dalje-d", pre && t.scrollLeft < t.scrollWidth - t.clientWidth - 2); }
+
+// ======================================================================= pokretanje
+function ucitajBin(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + " " + r.status); return r.arrayBuffer(); }); }
+function ucitajJson(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + " " + r.status); return r.json(); }); }
+function ucitajSliku(ime, puna) {
+  var im = new Image(); im.decoding = "async";
+  im.onload = function () { (im.decode ? im.decode() : Promise.resolve()).catch(function () { }).then(function () { if (puna || !PODLOGA.puna) { PODLOGA.slika = im; PODLOGA.puna = puna; crtaj(); } }); };
+  im.onerror = function () { if (puna) PODLOGA.ucitavaPunu = false; poruka("Podloga se nije učitala: " + ime, true); };
+  im.src = "podloga/" + ime;
+}
+function start() {
+  Promise.all([ucitajJson("podloga/podloga.json"), ucitajJson("podloga/slojevi.json"), ucitajBin("podloga/visine.bin"), ucitajBin("podloga/nagib.bin")])
+  .then(function (a) {
+    POD = a[0]; SL = a[1]; VIS = new Uint16Array(a[2]); NAG = new Uint8Array(a[3]);
+    $("novaSir").value = DEF.kucica_m[0]; $("novaDul").value = DEF.kucica_m[1];
+    $("novaTip").innerHTML = Object.keys(TIPOVI).map(function (k) { return "<option value='" + k + "'>" + TIPOVI[k].naziv + "</option>"; }).join("");
+    $("novaVrsta").innerHTML = Object.keys(VRSTE).filter(function (k) { return k !== "kucica"; }).map(function (k) { return "<option value='" + k + "'>" + VRSTE[k].naziv + "</option>"; }).join("");
+    postaviPlocu(innerWidth >= 1100, true);
+    var imaPogled = vratiSpremljeno();
+    var uzorak = function (k) { var g = GRANICE[k]; return g ? "<span class=uzorak style='border-top:" + Math.max(1, Math.round(g.sirina)) + "px " + (g.crtice.length ? "dashed " : "solid ") + g.boja + "'></span>" : ""; };
+    $("slojevi").innerHTML = Object.keys(SLOJEVI).map(function (k) { return "<label class=sloj><input type=checkbox data-s='" + k + "'" + (SLOJEVI[k] ? " checked" : "") + ">" + uzorak(k) + SLOJ_NAZIVI[k] + "</label>"; }).join("");
+    $("slojevi").querySelectorAll("input").forEach(function (i) { i.onchange = function () { SLOJEVI[i.dataset.s] = i.checked; crtaj(); oznaci("prikaz"); }; });
+    velicina(); opcije(); mjeriDno();
+    if (!imaPogled) cijelaPodloga();
+    ucitajSliku(MOB ? POD.slika_m : POD.slika, !MOB);
+    alat(ALAT_); uputa(true); popisVarijanti();
+    var prva = PRVI_POSJET && VARIJANTE.length ? ucitajJson("varijante/" + encodeURIComponent(VARIJANTE[0].ime) + ".json")
+      .then(function (v) { if (!ispravnaVarijanta(v)) { postaviStanje(v); popisVarijanti("s:" + v.ime); } }).catch(function () { }) : Promise.resolve();
+    return prva.then(izPoveznice);
+  })
+  .then(function () {
+    provjeri(); panel(); zbroj(); gumbiPovijesti(); opcije(); crtaj();
+    PAM.ukljuceno = true; oznaci("stanje"); oznaci("prikaz"); oznaci("povijest");
+    window.ALAT.spreman = true;
+  })
+  .catch(function (e) { poruka("Podloga se nije učitala: " + e, true); });
+}
+document.querySelectorAll("#traka [data-alat]").forEach(function (b) { b.onclick = function () { alat(b.dataset.alat); }; });
+$("btnPreuzmi").onclick = preuzmi;
+$("btnSpremi").onclick = spremi; $("btnOtvori").onclick = function () { otvori(); }; $("btnSlika").onclick = preuzmiSliku; $("btnPoveznica").onclick = poveznica;
+$("btnKopiraj").onclick = function () {
+  var u = $("poveznicaTekst").value, gotovo = function () { $("povInfo").textContent = "Kopirano."; };
+  $("poveznicaTekst").select();
+  (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(u) : Promise.reject()).then(gotovo)
+    .catch(function () { try { if (document.execCommand("copy")) gotovo(); else $("povInfo").textContent = "Označeno: kopiraj s Cmd+C ili Ctrl+C."; } catch (e) { $("povInfo").textContent = "Označeno: kopiraj s Cmd+C ili Ctrl+C."; } });
+};
+addEventListener("hashchange", function () { if (window.ALAT.spreman) izPoveznice(); });
+$("btnUcitajDat").onclick = function () { $("datoteka").value = ""; $("datoteka").click(); };
+$("datoteka").onchange = function () {
+  var fl = this.files && this.files[0]; if (!fl) return;
+  if (fl.size > 20e6) { poruka("Datoteka je prevelika za varijantu: " + fl.name, true); return; }
+  var r = new FileReader(); r.onload = function () { ucitajTekst(String(r.result), fl.name); }; r.onerror = function () { poruka("Datoteka se nije mogla pročitati: " + fl.name, true); };
+  r.readAsText(fl, "utf-8");
+};
+$("btnNovo").onclick = function () { $("dlgNovo").returnValue = ""; $("dlgNovo").showModal(); };
+$("dlgNovo").addEventListener("close", function () { if ($("dlgNovo").returnValue === "da") novo(); });
+$("btnPonisti").onclick = ponisti; $("btnVrati").onclick = vrati; $("btnCijelo").onclick = cijelaPodloga;
+$("zumVise").onclick = function () { zumiraj(1.5); }; $("zumManje").onclick = function () { zumiraj(1 / 1.5); };
+$("btnPloca").onclick = function () { postaviPlocu($("ploca").hidden); crtaj(); };
+$("btnZavrsi").onclick = function () { zavrsiCrtanje(); uputa(); };
+$("btnOdustani").onclick = odustaniCrtanje; $("btnNatragTocka").onclick = natragTocka;
+$("na-pregled").addEventListener("click", spremiSve);
+$("izvoriGumb").onclick = function () { $("izvori").showModal(); };
+$("izvoriPopis").innerHTML = IZVORI.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("");
+$("kakoPopis").innerHTML = (TOUCH ? [
+  "Alat se bira u traci dolje; dodir na tlocrt postavlja kućicu, objekt, ulaz, rasvjetu ili stablo.",
+  "Cesta, staza i ograda: dodir za svaku točku, zatim Završi (ili dvostruki dodir).",
+  "Odaberi: dodir na element pa povlačenje pomiče; ručica (krug) zakreće; dugi dodir otvara Obriši i Umnoži.",
+  "Dva prsta: zum i pomak. Ploča (gore desno): varijanta, odabrano, zbroj, upozorenja, provjere i slojevi."
+] : [
+  "Alat se bira u traci dolje ili tipkom (V, K, O, C, S, G, U, L, T); klik na tlocrt postavlja element.",
+  "Cesta, staza i ograda: klik za svaku točku, zatim dvoklik, Enter ili Završi.",
+  "Odaberi: povuci element ili ručicu (krug) za zakret; R / Shift+R ±5°; strelice 0,5 m; Cmd+D umnoži; Delete ili desni klik briše.",
+  "Kotačić: zum; povlačenje praznog dijela: pomak. Cmd+Z / Cmd+Shift+Z: Poništi / Vrati."
+]).map(function (t) { return "<li>" + t + "</li>"; }).join("");
+$("imeVarijante").addEventListener("input", function () { if (STANJE) { STANJE.ime = this.value; oznaci("stanje"); } });
+$("prozirnost").oninput = function () { crtaj(); oznaci("prikaz"); };
+["novaTip", "novaSir", "novaDul", "novaVrsta"].forEach(function (id) { $(id).addEventListener("change", function () { oznaci("prikaz"); }); });
+[["pRazmak", "razmak_kucica_m"], ["pNagib", "nagib_najvise_posto"], ["pProlaz", "parking_prolaz_m"]].forEach(function (a) { $(a[0]).onchange = function () { var v = +$(a[0]).value; if ($(a[0]).value !== "" && isFinite(v) && v >= 0) promijeni(function () { STANJE.postavke[a[1]] = v; }); else uPolja(); }; });
+[["pPmS", 0], ["pPmD", 1]].forEach(function (a) { $(a[0]).onchange = function () { var v = +$(a[0]).value; if (v > 0) promijeni(function () { STANJE.postavke.parking_mjesto_m[a[1]] = v; }); else uPolja(); }; });
+$("opisVarijante").onchange = function () { var v = $("opisVarijante").value; promijeni(function () { STANJE.opis = v; }); };
+$("traka").addEventListener("scroll", rubTrake, { passive: true });
+$("traka").addEventListener("wheel", function (e) { var t = $("traka"); if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && t.scrollWidth > t.clientWidth) { t.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+if (window.ResizeObserver) new ResizeObserver(function () { mjeriDno(); }).observe($("dno"));
+window.addEventListener("resize", function () { velicina(); mjeriDno(); rubTrake(); crtaj(); });
+$("pokazivac").hidden = TOUCH;
+// sučelje za provjere (testovi): samo čitanje stanja i pretvorbi
+window.ALAT = { spreman: false,
+  stanje: function () { return JSON.parse(snimka()); }, pogled: function () { return { cx: POGLED.cx, cy: POGLED.cy, s: POGLED.s }; },
+  postaviPogled: function (cx, cy, s) { POGLED.cx = cx; POGLED.cy = cy; POGLED.s = s; crtajSada(); oznaci("prikaz"); },
+  uZaslon: function (x, y) { var q = uZaslon(x, y), r = cv.getBoundingClientRect(); return [q[0] + r.left, q[1] + r.top]; },
+  odabrano: function () { return ODABIR ? kopija(ODABIR) : null; }, alat: function () { return ALAT_; }, crtanje: function () { return CRTANJE ? kopija(CRTANJE) : null; },
+  upozorenja: function () { return kopija(UPOZ); }, zbroj: izracunajZbroj, koraka: function () { return [POVIJEST.length, NAPRIJED.length]; },
+  slojevi: function () { return kopija(SLOJEVI); }, postaviSloj: function (k, v) { SLOJEVI[k] = !!v; var i = document.querySelector("[data-s='" + k + "']"); if (i) i.checked = !!v; crtajSada(); oznaci("prikaz"); },
+  zapis: zapisVarijante, slobodno: slobodno, spremi: spremi, otvori: otvori, poveznica: poveznica, preuzmiSliku: preuzmiSliku,
+  varijante: function () { return { stranica: VARIJANTE.map(function (v) { return v.ime; }), preglednik: Object.keys(citajSpremljene()).sort(), odabrana: $("popisVarijanti").value }; },
+  platnoPlana: function () { var c = platnoPlana(); return [c.width, c.height]; }, podloga: function () { return { puna: PODLOGA.puna, sirina: PODLOGA.slika ? PODLOGA.slika.naturalWidth : 0 }; },
+  spremljeno: function () { spremiSve(); var g = function (k) { try { return JSON.parse(lsGet(k) || "null"); } catch (e) { return "greška"; } }, h = citajPovijest(lsGet("povijest"));
+    return { stanje: g("stanje"), prikaz: g("prikaz"), povijest: h ? [h.p.length, h.n.length] : null, greska: PAM.greska }; } };
+start();
+</script>
+</body>
+</html>

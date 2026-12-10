@@ -83,6 +83,9 @@
   .vrh-l, .vrh-d { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .vrh-d { flex-direction: row-reverse; justify-content: flex-start; }
   html.uspravno .izbor-orbita { position: absolute; right: calc(var(--m) + env(safe-area-inset-right, 0px)); top: calc(var(--m) + 60px + env(safe-area-inset-top, 0px)); }
+  a.gumb { display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+  html.uspravno #na-raspored { position: absolute; left: calc(var(--m) + env(safe-area-inset-left, 0px)); top: calc(var(--m) + 60px + env(safe-area-inset-top, 0px)); }
+  @media (max-width: 759px) { html.preko #na-raspored { width: 44px; padding: 0; } html.preko #na-raspored span { display: none; } }
   .ime { font-weight: 600; padding: 0 14px 0 16px; line-height: 50px; height: 52px; }
   .ime-k { display: inline-flex; align-items: center; }
   .ime-k .ime { padding-right: 6px; }
@@ -193,6 +196,9 @@
         <button type="button" class="gumb" data-o="blizu" aria-pressed="true">Blizu</button>
         <button type="button" class="gumb" data-o="daleko" aria-pressed="false">Daleko</button>
       </div>
+      <a id="na-raspored" class="gumb samostalan blijedi" href="raspored/index.html" aria-label="Raspored" title="Raspored na tlocrtu">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="2.2" y="2.2" width="13.6" height="13.6" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="4.8" y="4.8" width="3.4" height="4.2" fill="currentColor"/><rect x="10" y="9.2" width="3.4" height="4.2" fill="currentColor"/><path d="M2.6 12.2c3-.4 5.2-2.6 6-6.4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg><span>Raspored</span>
+      </a>
     </div>
   </div>
 
@@ -259,6 +265,23 @@ const DET_PX = MOB ? D.px.orbit.zaslon[0] : D.px.orbit.zum[0];
 const ZP = D.zum.detalji_iznad;
 const OMJER = 16 / 9;                                     // orbit i slike; slika se obrezuje da ispuni prozor (object-fit: cover)
 const T = { detaljaUcitano: 0 };                          // brojila za provjere (samo čitanje)
+
+// ---------- pamćenje stanja (Naredba 7b): kartica, orbit, kadar, zum i otvoreni pogled 360; samo u ovom pregledniku na ovom uređaju
+var KLJUC_PREGLED = 'kaskade.pregled.v1', spremiT = 0, spremanjeUkljuceno = false, PANO_VRATI = null, PANO_TRAZENO = null;
+var SAC = (() => { try { const s = JSON.parse(localStorage.getItem(KLJUC_PREGLED) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } })();
+function stanjeZaSpremanje() {
+  const s = { v: 1, prikaz, orbit: orb.ime, kadar, slika: slikaI };
+  const z = prikaz === 'orbit' ? zO : prikaz === 'slike' ? zS : null;
+  if (z) { const W = Math.max(1, z.el.clientWidth), H = Math.max(1, z.el.clientHeight); s.zum = { s: z.s, cx: (W / 2 - z.tx) / (z.s * W), cy: (H / 2 - z.ty) / (z.s * H) }; }
+  if (panoId) { const q = pano.stanje();   // dok se slika točke učitava, vrijedi traženi pogled (ili početni pogled točke)
+    s.pano = q.tekId === panoId ? { id: panoId, yaw: q.yaw, pitch: q.pitch, hfov: q.hfov, auto: q.auto } : PANO_TRAZENO && PANO_TRAZENO.id === panoId ? PANO_TRAZENO : { id: panoId }; }
+  else if (PANO_VRATI) s.pano = PANO_VRATI;
+  return s;
+}
+function spremiSada() { clearTimeout(spremiT); spremiT = 0; if (!spremanjeUkljuceno) return; try { localStorage.setItem(KLJUC_PREGLED, JSON.stringify(stanjeZaSpremanje())); } catch (e) { } }
+function spremiUskoro() { if (spremanjeUkljuceno && !spremiT) spremiT = setTimeout(spremiSada, 300); }
+addEventListener('pagehide', spremiSada);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') spremiSada(); });
 
 // obrezana slika: veličina i pomak slike 16 : 9 koja pokriva područje W × H (kao object-fit: cover, sredina)
 function pokrov(W, H, cijela) { let iw = W, ih = W / OMJER; if (cijela ? ih > H : ih < H) { ih = H; iw = H * OMJER; } return { iw, ih, ox: (W - iw) / 2, oy: (H - ih) / 2 }; }   // cijela: bez obrezivanja (Slike)
@@ -338,7 +361,7 @@ function Zum(el, sloj, znacka, o) {
     el.classList.toggle('uvecano', z.s > 1.001);
     const g = el.querySelectorAll('.zum-gumbi button'); g[1].disabled = z.s >= z.maxS() - 1e-3; g[0].disabled = z.s <= 1.001;
     if (o.promjena) o.promjena();
-    trebaDetalj(z, 0);
+    trebaDetalj(z, 0); spremiUskoro();
   };
   z.na = (s2, cx, cy) => { s2 = Math.max(1, Math.min(z.maxS(), s2)); if (cx === undefined) { cx = el.clientWidth / 2; cy = el.clientHeight / 2; }
     z.tx = cx - (cx - z.tx) * s2 / z.s; z.ty = cy - (cy - z.ty) * s2 / z.s; z.s = s2; z.primijeni(); };
@@ -487,9 +510,9 @@ function pokazi(p) {
   $('#ispod-naslov').textContent = p === 'slike' ? 'Slike' : 'Pogledi 360';
   $('#izbor-orbita').hidden = p !== 'orbit';
   if (p === 'slike') pokaziSliku(slikaI);
-  if (p === 'pano') { if (!panoId) otvoriPano(D.tocke[0].id); else pano.start(); } else pano.stop();
+  if (p === 'pano') { if (!panoId) { const q = PANO_VRATI; PANO_VRATI = null; if (q) otvoriPano(q.id, q); else otvoriPano(D.tocke[0].id); } else pano.start(); } else pano.stop();
   uputa(p);
-  oznaciGumbe(); mjeriDno(); rubTrake(); crtajOznakeUskoro();
+  oznaciGumbe(); mjeriDno(); rubTrake(); crtajOznakeUskoro(); spremiUskoro();
 }
 PRIKAZI.orbit.addEventListener('click', () => pokazi('orbit'));
 PRIKAZI.pano.addEventListener('click', () => pokazi('pano'));
@@ -522,7 +545,8 @@ for (const ime of ['blizu', 'daleko']) {
   for (let k = 0; k < o.N; k++) { const im = document.createElement('img'); im.alt = ''; im.decoding = 'async'; im.draggable = false; im.width = 2560; im.height = 1440;
     orbitSloj.appendChild(im); o.slike.push(im); }
 }
-let orb = O.blizu, kadar = 0;
+let orb = (SAC && O[SAC.orbit]) || O.blizu, kadar = SAC && Number.isInteger(SAC.kadar) ? ((SAC.kadar % orb.N) + orb.N) % orb.N : 0;
+document.querySelectorAll('#izbor-orbita button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.o === orb.ime)));
 const ime2 = k => 'orb_' + String(k).padStart(2, '0') + '.jpg';
 function spremna(o, k) { const im = o.slike[k]; return o.ucitane.has(k) && im.complete && im.naturalWidth > 0; }
 function ucitaj(o, k, prvo) {
@@ -544,13 +568,13 @@ function postavi(k) {
   if (prikazano) prikazano.classList.remove('on');
   prikazano = o.slike[k]; prikazano.classList.add('on');
   if (prije !== prikazano) zO.novaSlika();
-  crtajOznakeUskoro();
+  crtajOznakeUskoro(); spremiUskoro();
 }
 function izaberiOrbit(ime) {
   if (orb.ime === ime) return;
   oslobodi(); orb = O[ime]; zO.vrati();
   document.querySelectorAll('#izbor-orbita button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.o === ime)));
-  napredak(); ucitaj(orb, kadar, true).then(() => { postavi(kadar); unaprijed(orb, kadar); });
+  napredak(); ucitaj(orb, kadar, true).then(() => { postavi(kadar); unaprijed(orb, kadar); }); spremiUskoro();
 }
 $('#izbor-orbita').addEventListener('click', e => { const b = e.target.closest('button[data-o]'); if (b) izaberiOrbit(b.dataset.o); });
 
@@ -603,7 +627,7 @@ addEventListener('keydown', e => {
 
 // prvi kadar odmah, ostali kadrovi istog orbita unaprijed
 zO.primijeni(); uputa('orbit'); requestAnimationFrame(rubTrake);
-ucitaj(orb, 0, true).then(() => { postavi(0); unaprijed(orb, 0); });
+ucitaj(orb, kadar, true).then(() => { postavi(kadar); unaprijed(orb, kadar); });
 
 // ---------- slike (jedna u pozornici, zum kao okretanje)
 const slikeEl = $('#slike'), osnova = $('#slika-osnova');
@@ -614,7 +638,7 @@ const zS = Zum(slikeEl, $('#slike-sloj'), $('#znacka-slike'), { cijela: true, de
 function pokaziSliku(i) {
   const novo = i !== slikaI || !osnova.getAttribute('src'); slikaI = i; const s = D.slike[i];
   document.querySelectorAll('#popis-slika button').forEach(b => b.setAttribute('aria-current', String(+b.dataset.i === i)));
-  slikeEl.setAttribute('aria-label', s.alt + '; kotačić, dva prsta ili gumbi za zum');
+  slikeEl.setAttribute('aria-label', s.alt + '; kotačić, dva prsta ili gumbi za zum'); spremiUskoro();
   if (!novo) return;
   oslobodi(); zS.vrati();
   osnova.classList.remove('on'); osnova.alt = s.alt;
@@ -675,7 +699,7 @@ const pano = (() => {
       if (px < 2 || px > Wp - 2 || py < 2 || py > Hp - 2) return skri();
       el.classList.remove('sakrij'); el.style.left = px.toFixed(1) + 'px'; el.style.top = py.toFixed(1) + 'px'; gp.push({ b: el, x: px, y: py });
     });
-    rasporediPano(gp);
+    rasporediPano(gp); if (!auto) spremiUskoro();
     const g = panoEl.querySelectorAll('.zum-gumbi button'); g[1].disabled = hfov <= hfovMin() + 1e-3; g[0].disabled = hfov >= 2.2 - 1e-3;
   }
   let zadnji = 0;
@@ -724,30 +748,48 @@ const pano = (() => {
     if (!MOB || !panoId || S.tekW >= S.najvecaW || S.mobVeca === panoId || hfov > hfov0 * 0.85) return;
     const id = panoId; S.mobVeca = id; slika(putanja(id, '')).then(im => postaviTeksturu(id, im)).catch(() => 0);
   }
-  S.otvori = async (t) => {
+  S.otvori = async (t, pogled) => {
     prekini(); S.mobVeca = null;
     const id = t.id, im = await slika(putanja(id, OSN));
     if (panoId !== id || !S.ok) return;
     hfov0 = TOUCH && innerWidth < 600 ? 1.45 : 1.75;
     postaviTeksturu(id, im); yaw = t.smjer * Math.PI / 180; pitch = t.nagib; hfov = hfov0; auto = !MALO_KRETANJA;
+    if (pogled && [pogled.yaw, pogled.pitch, pogled.hfov].every(Number.isFinite)) {
+      yaw = pogled.yaw; pitch = Math.max(-1.45, Math.min(1.45, pogled.pitch)); hfov = pogled.hfov; stegni(); auto = !!pogled.auto && !MALO_KRETANJA; poMobitelu(); }
     if (!MOB && S.najvecaW > S.tekW) slika(putanja(id, '8k/')).then(v => postaviTeksturu(id, v)).catch(() => 0);   // 8192 u pozadini
   };
   S.start = () => { if (run) return; run = true; dirty = true; zadnji = 0; requestAnimationFrame(petlja); };
   S.stop = () => { run = false; };
   S.osvjezi = () => { dirty = true; };
-  S.stanje = () => ({ yaw, pitch, hfov, hfov0, hfovMin: hfovMin(), tekW: S.tekW, tekId: S.tekId, maxTex: S.maxTex, najvecaW: S.najvecaW });
+  S.stanje = () => ({ yaw, pitch, hfov, hfov0, auto, hfovMin: hfovMin(), tekW: S.tekW, tekId: S.tekId, maxTex: S.maxTex, najvecaW: S.najvecaW });
   return S;
 })();
-async function otvoriPano(id) {
+async function otvoriPano(id, pogled) {
   const t = D.tocke.find(q => q.id === id); if (!t) return;
-  panoId = id; pokazi('pano');
+  panoId = id; PANO_TRAZENO = pogled ? { ...pogled, id } : null; pokazi('pano');
   if (ROOT.classList.contains('uspravno')) scrollTo({ top: 0 });
-  try { await pano.otvori(t); } catch (e) { }
-  oznaciGumbe();
+  try { await pano.otvori(t, pogled); } catch (e) { }
+  oznaciGumbe(); spremiUskoro();
 }
 
+// povratak (npr. s rasporeda): ista kartica, slika, zum i pogled 360 kao pri odlasku
+(() => {
+  const s = SAC;
+  if (s) {
+    const z = s.zum && s.zum.s > 1.001 && [s.zum.s, s.zum.cx, s.zum.cy].every(Number.isFinite) ? s.zum : null;
+    const zumiraj = zz => { const W = zz.el.clientWidth, H = zz.el.clientHeight; zz.s = Math.min(zz.maxS(), z.s); zz.tx = W / 2 - z.cx * zz.s * W; zz.ty = H / 2 - z.cy * zz.s * H; zz.primijeni(); };
+    if (s.pano && D.tocke.some(t => t.id === s.pano.id)) PANO_VRATI = { id: s.pano.id, yaw: s.pano.yaw, pitch: s.pano.pitch, hfov: s.pano.hfov, auto: !!s.pano.auto };
+    if (s.prikaz === 'slike') { if (Number.isInteger(s.slika) && D.slike[s.slika]) slikaI = s.slika; pokazi('slike'); if (z) zumiraj(zS); }
+    else if (s.prikaz === 'pano') pokazi('pano');
+    else if (z) zumiraj(zO);
+  }
+  spremanjeUkljuceno = true;
+})();
+$('#na-raspored').addEventListener('click', spremiSada);
+
 // stanje za automatske provjere (samo čitanje)
-window.__kaskade = { stanje: () => ({ prikaz, orbit: orb.ime, kadar, zum: zO.s, zumMax: zO.maxS(), zumSlike: zS.s, zumSlikeMax: zS.maxS(), tx: zO.tx, ty: zO.ty,
+window.__kaskade = { spremljeno: () => { spremiSada(); try { return JSON.parse(localStorage.getItem(KLJUC_PREGLED) || 'null'); } catch (e) { return null; } },
+  stanje: () => ({ prikaz, orbit: orb.ime, kadar, zum: zO.s, zumMax: zO.maxS(), zumSlike: zS.s, zumSlikeMax: zS.maxS(), tx: zO.tx, ty: zO.ty,
   detalj: DET.kljuc, detaljSpreman: DET.spreman, detaljaUDom: document.querySelectorAll('img.detalj').length, detaljaUcitano: T.detaljaUcitano,
   ucitaneBlizu: O.blizu.ucitane.size, ucitaneDaleko: O.daleko.ucitane.size, mob: MOB, touch: TOUCH, panoId,
   raspored: ROOT.classList.contains('uspravno') ? 'uspravno' : 'preko', cijeli, mirno: ROOT.classList.contains('mirno'),
