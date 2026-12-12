@@ -4,223 +4,271 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#F6F5F2">
+<meta name="theme-color" content="#ffffff">
 <meta name="robots" content="noindex, nofollow">
 <title>Kaskade · raspored</title>
 <link rel="icon" href="data:,">
 <style>
-  /* Naredba 7b: javna inačica alata rasporeda, izgled kao preglednik 6b: tlocrt preko cijelog prozora, kontrole preko njega;
-     svijetle pilule, jedan naglasak (mint), meke sjene; sistemski font, dvije debljine (400, 600), dvije veličine (15 i 13 px). */
-  :root {
-    --podloga: rgba(246, 245, 242, .9); --podloga-jaka: rgba(246, 245, 242, .96); --puna: #F6F5F2;
-    --tekst: #2B2B2B; --tekst-2: #55534E; --rub: rgba(43, 43, 43, .10); --lebdi: rgba(43, 43, 43, .07);
-    --naglasak: #9FE3C6; --na-naglasku: #14533A; --sivo-tekst: #A3A19B; --opasno: #9B1C14;
-    --sjena-1: 0 1px 2px rgba(20, 20, 19, .06), 0 6px 18px rgba(20, 20, 19, .12);
-    --sjena-2: 0 2px 6px rgba(20, 20, 19, .10), 0 12px 30px rgba(20, 20, 19, .20);
-    --prsten: 0 0 0 3px var(--naglasak), 0 0 0 5px rgba(20, 83, 58, .45);
-    --t: 180ms; --m: 12px; --dno: 110px; --panel: 340px;
-    --v1: 15px; --v2: 13px;
-  }
+  /* Izgled kao alat rasporeda na Macu (Kristian, 12. 12.): bijela gornja traka, alati u stupcu lijevo, ploča desno, donja traka
+     s napomenom; uputa gore desno gotovo prozirna. Ispod 1100 px: alati u traci dolje, ploča preko tlocrta na gumb „Ploča”. */
+  :root { --poz: #f4f2ec; --tekst: #222; --sivo: #6b6b6b; --rub: #cfcac0; --nagl: #1f6f80; --crv: #c0392b; --nar: #e08a00; --panel: #fbfaf7;
+    --opasno: #b3261e; --gore: 44px; }
   *, *::before, *::after { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
-  html { -webkit-text-size-adjust: 100%; background: #20201e; }
-  body { color: var(--tekst); background: #20201e;
-    font: 400 var(--v1)/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  html { -webkit-text-size-adjust: 100%; background: var(--poz); }
+  body { font: 13px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--tekst); background: var(--poz); }
   button, input, select, textarea { font: inherit; color: inherit; }
-  button { margin: 0; -webkit-tap-highlight-color: transparent; }
   svg { display: block; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-  .pozornica { position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  /* ---- raspored: gore traka, lijevo alati, sredina tlocrt, desno ploča, dolje pokazivač i napomena */
+  .pozornica { position: fixed; inset: 0; display: grid; grid-template-columns: 118px minmax(0, 1fr) 330px; grid-template-rows: var(--gore) minmax(0, 1fr) auto;
+    grid-template-areas: "gore gore gore" "alati platno desno" "dno dno dno"; }
+  #gore { grid-area: gore; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-bottom: 1px solid var(--rub); background: #fff; min-width: 0; }
+  #gore h1 { font-size: 14px; margin: 0 10px 0 0; white-space: nowrap; }
+  #gore .razmak { flex: 1; min-width: 6px; }
+  .mjesto { display: contents; }
+  .var-grupa { display: flex; align-items: center; gap: 8px; }
+  #gore .var-grupa input[type=text] { width: 150px; }
+  #alati { grid-area: alati; border-right: 1px solid var(--rub); background: var(--panel); overflow: auto; padding: 8px 6px; display: flex; flex-direction: column; gap: 4px; }
+  #platnoOkvir { grid-area: platno; position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+  #ploca { grid-area: desno; border-left: 1px solid var(--rub); background: var(--panel); overflow: auto; overscroll-behavior: contain; padding: 8px 10px 12px;
+    user-select: text; -webkit-user-select: text; }
+  #dno { grid-area: dno; display: flex; align-items: center; gap: 16px; padding: 0 10px; min-height: 26px; border-top: 1px solid var(--rub); background: #fff;
+    font-variant-numeric: tabular-nums; }
+  #pokazivac { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .napomena { margin: 0 0 0 auto; color: var(--sivo); text-align: right; }
+
+  /* ---- gumbi i polja (kao alat) */
+  button, a.gumb { padding: 4px 9px; border: 1px solid var(--rub); background: #fff; border-radius: 5px; cursor: pointer; white-space: nowrap; color: var(--tekst);
+    -webkit-tap-highlight-color: transparent; }
+  a.gumb { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; line-height: 1.35; }
+  button:hover, a.gumb:hover { border-color: #999; }
+  button:focus-visible, a.gumb:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--nagl); outline-offset: 1px; }
+  button[aria-pressed="true"], button.glavni { background: var(--nagl); color: #fff; border-color: var(--nagl); }
+  button:disabled { opacity: .45; cursor: default; }
+  button:disabled:hover { border-color: var(--rub); }
+  button.opasno { color: var(--opasno); }
+  #odabrano button.opasno { border-color: #e3b1ac; }
+  input[type=text], input[type=number], select, textarea { padding: 3px 5px; border: 1px solid var(--rub); border-radius: 4px; background: #fff; }
+  input[type=number] { width: 74px; }
+  input[type=checkbox] { margin: 0 6px 0 0; accent-color: var(--nagl); }
+  input[type=range] { accent-color: var(--nagl); flex: 1; min-width: 0; }
+  textarea { width: 100%; resize: vertical; }
+  .s-ikonom svg { flex: none; }
+  #btnPonisti, #btnVrati { display: inline-flex; align-items: center; gap: 5px; }
+
+  /* ---- alati (lijevo) i opcije alata */
+  .traka ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .traka button { text-align: left; width: 100%; white-space: normal; }
+  .nas { font-size: 11px; color: var(--sivo); margin: 8px 2px 2px; }
+  .traka .nas { margin-bottom: 0; }
+  .l-kratko { display: none; }
+  .opcije > div { display: flex; flex-direction: column; gap: 4px; }
+  .opcije select { width: 100%; }
+  .opcije input[type=number] { width: 46px; }
+  .mjere { display: flex; align-items: center; gap: 4px; }
+  #crtaInfo { color: var(--sivo); font-variant-numeric: tabular-nums; }
+  #op-crta button { width: 100%; text-align: left; white-space: normal; }
+
+  /* ---- tlocrt */
   #platno { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: default; }
   #platno.postavi { cursor: crosshair; }
   #platno.pomak { cursor: grabbing; }
-
-  /* ---- zajednički izgled kontrola (isto kao preglednik 6b) */
-  .ploca { background: var(--podloga); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
-    border: 1px solid var(--rub); box-shadow: var(--sjena-1); border-radius: 999px; }
-  .gumb { min-width: 44px; min-height: 44px; border: 0; border-radius: 999px; padding: 0 16px; cursor: pointer; font-weight: 600; line-height: 44px;
-    background: transparent; color: var(--tekst); white-space: nowrap;
-    transition: background-color var(--t), color var(--t), box-shadow var(--t), transform var(--t); }
-  .gumb:hover { background: var(--lebdi); }
-  .gumb[aria-selected="true"], .gumb[aria-pressed="true"], .gumb[aria-current="true"] { background: var(--naglasak); color: var(--na-naglasku); }
-  .gumb:disabled { color: var(--sivo-tekst); cursor: default; background: transparent; }
-  .gumb:focus-visible { outline: none; box-shadow: var(--prsten); }
-  .gumb:focus:not(:focus-visible) { outline: none; }
-  .samostalan { box-shadow: var(--sjena-1); background: var(--podloga); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
-    border: 1px solid var(--rub); }
-  .samostalan:hover:not(:disabled) { background: var(--podloga-jaka); box-shadow: var(--sjena-2); transform: translateY(-1px); }
-  .samostalan:focus-visible { box-shadow: var(--prsten), var(--sjena-1); }
-  .samostalan[aria-pressed="true"] { background: var(--naglasak); }
-  .gumb.ikona { width: 44px; padding: 0; display: inline-grid; place-items: center; }
-  a.gumb { display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
-  button.gumb.s-ikonom { display: inline-flex; align-items: center; gap: 8px; }
-  .skupina { display: inline-flex; gap: 2px; padding: 3px; }
-
-  /* ---- gore: naziv, Poništi / Vrati; desno 3D pregled, Izvori, Ploča */
-  .vrh { position: absolute; left: 0; right: 0; top: 0; z-index: 8; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
-    padding: calc(var(--m) + env(safe-area-inset-top, 0px)) calc(var(--m) + env(safe-area-inset-right, 0px)) 0 calc(var(--m) + env(safe-area-inset-left, 0px));
-    pointer-events: none; }
-  .vrh > * { pointer-events: auto; }
-  .vrh-l, .vrh-d { display: flex; gap: 8px; align-items: center; }
-  .vrh-d { flex-direction: row-reverse; }
-  .ime { font-weight: 600; padding: 0 6px 0 16px; line-height: 50px; height: 52px; }
-  .ime-k { display: inline-flex; align-items: center; }
-  .uzak { display: none; }
-  @media (max-width: 759px) { .sirok { display: none; } .uzak { display: grid; } #btnPloca, #izvoriGumb { width: 44px; padding: 0; justify-content: center; } }
-  @media (max-width: 459px) { .ime { display: none; } }
-
-  /* ---- ploča (varijanta, odabrano, zbroj, upozorenja, provjere, slojevi): desno; na uskom zaslonu preko cijele širine */
-  .ploca-panel { position: absolute; z-index: 7; right: calc(var(--m) + env(safe-area-inset-right, 0px)); top: calc(var(--m) + 64px + env(safe-area-inset-top, 0px));
-    bottom: calc(var(--dno) + 10px); width: var(--panel); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
-    border-radius: 20px; padding: 2px 16px 14px; background: var(--podloga-jaka); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
-    border: 1px solid var(--rub); box-shadow: var(--sjena-2); font-size: var(--v2); line-height: 1.4; user-select: text; -webkit-user-select: text; }
-  @media (max-width: 759px) { .ploca-panel { left: calc(var(--m) + env(safe-area-inset-left, 0px)); width: auto; } }
-  .ploca-panel section + section { border-top: 1px solid var(--rub); }
-  .ploca-panel h2 { margin: 14px 0 6px; font-size: var(--v2); font-weight: 600; }
-  .ploca-panel p { margin: 6px 0; }
-  .sitno { color: var(--tekst-2); }
-  .red { display: flex; align-items: center; gap: 8px; margin: 4px 0; min-height: 36px; flex-wrap: wrap; }
-  .red > label:first-child, .red > .oz { width: 92px; flex: none; color: var(--tekst-2); }
-  .red .vr { font-variant-numeric: tabular-nums; }
-  input[type=text], input[type=number], select, textarea { border: 1px solid rgba(43, 43, 43, .18); border-radius: 10px; background: #fff; padding: 6px 9px;
-    min-height: 36px; font-size: var(--v2); color: var(--tekst); }
-  input[type=number] { width: 84px; }
-  input[type=text] { min-width: 0; flex: 1; }
-  textarea { width: 100%; resize: vertical; }
-  input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; box-shadow: var(--prsten); }
-  input[type=checkbox] { width: 18px; height: 18px; accent-color: #2F8F6A; margin: 0 8px 0 0; flex: none; }
-  input[type=range] { accent-color: #2F8F6A; flex: 1; }
-  .gumbi { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
-  .gumb.okvir { background: #fff; border: 1px solid rgba(43, 43, 43, .14); }
-  .gumb.okvir:hover:not(:disabled) { background: var(--puna); box-shadow: var(--sjena-1); }
-  .gumb.glavni { background: var(--naglasak); color: var(--na-naglasku); }
-  .gumb.glavni:hover { box-shadow: var(--sjena-1); }
-  .gumb.glavni:disabled, .gumb.okvir:disabled { background: transparent; color: var(--sivo-tekst); box-shadow: none; }
-  .gumb.opasno { color: var(--opasno); }
-  table.zb { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  table.zb td { padding: 4px 0; border-bottom: 1px solid var(--rub); vertical-align: top; }
-  table.zb td:last-child { text-align: right; padding-left: 8px; }
-  .boja { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
-  #upozorenja { list-style: none; margin: 0; padding: 0; }
-  #upozorenja li { padding: 7px 10px; margin: 4px 0; border-radius: 10px; background: #fff; border-left: 4px solid #E08A00; cursor: pointer; }
-  #upozorenja li.crveno { border-left-color: #C0392B; }
-  #upozorenja li:hover { box-shadow: var(--sjena-1); }
-  .sloj { display: flex; align-items: center; min-height: 36px; cursor: pointer; }
-  .uzorak { display: inline-block; width: 26px; height: 0; margin-right: 8px; }
-
-  /* ---- dolje: mjerilo i pokazivač (lijevo), zum (desno), opcije alata, traka alata i napomena (sredina) */
-  .mjerilo-k { position: absolute; z-index: 5; left: calc(var(--m) + env(safe-area-inset-left, 0px)); bottom: calc(var(--dno) + 10px);
-    display: flex; align-items: center; gap: 12px; padding: 6px 16px 6px 10px; font-size: var(--v2); pointer-events: none; max-width: calc(100% - 2 * var(--m) - 150px); }
-  .mjerilo-k .sj { display: flex; flex-direction: column; align-items: center; font-weight: 600; line-height: 1; gap: 1px; }
-  #mjeriloCrta { height: 6px; border: 2px solid var(--tekst); border-top: 0; }
+  #sjever { position: absolute; left: 12px; top: 12px; width: 34px; height: 46px; background: #ffffffd9; border-radius: 5px; pointer-events: none; text-align: center; font-weight: 700; }
+  #sjever svg { margin: 2px auto 0; }
+  #mjerilo { position: absolute; left: 12px; bottom: 12px; background: #ffffffd9; padding: 4px 8px 3px; border-radius: 5px; pointer-events: none; }
+  #mjeriloCrta { height: 6px; border: 2px solid #222; border-top: none; }
   #mjeriloTekst { text-align: center; font-variant-numeric: tabular-nums; }
-  #pokazivac { font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--tekst-2); }
-  .zum-gumbi { position: absolute; z-index: 5; right: calc(var(--m) + env(safe-area-inset-right, 0px)); bottom: calc(var(--dno) + 10px); }
-  html.ploca-otvorena.siroko .zum-gumbi { right: calc(var(--panel) + 2 * var(--m) + env(safe-area-inset-right, 0px)); }
-  .dno { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 8px;
-    padding: 0 calc(var(--m) + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(var(--m) + env(safe-area-inset-left, 0px)); pointer-events: none; }
-  .dno > * { pointer-events: auto; }
-  .opcije { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; padding: 3px 3px 3px 16px; font-size: var(--v2); max-width: 100%; border-radius: 26px; }
-  .opcije > div { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
-  .opcije select, .opcije input { min-height: 36px; }
-  .opcije input[type=number] { width: 62px; }
-  #crtaInfo { font-variant-numeric: tabular-nums; padding-right: 4px; }
-  .kratko { display: none; }
-  @media (max-width: 599px) { .opcije { padding-left: 12px; gap: 2px; } .opcije .gumb { padding: 0 12px; } .opcije .dugo { display: none; } .opcije .kratko { display: inline; } #crtaInfo.prazno { display: none; } }
-  .traka { max-width: min(100%, 1240px); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x; }
-  .traka::-webkit-scrollbar { display: none; }
-  .traka.dalje-d { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
-  .traka.dalje-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
-  .traka.dalje-l.dalje-d { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
-  .traka ul { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; width: max-content; }
-  .napomena { margin: 0; font-size: var(--v2); line-height: 1.35; text-align: center; padding: 6px 14px; color: var(--tekst);
-    background: var(--podloga-jaka); border-radius: 999px; box-shadow: var(--sjena-1); max-width: 100%; text-wrap: balance; }
-  @media (max-width: 599px) { .napomena { border-radius: 16px; } }
+  #uputa { position: absolute; right: 10px; top: 10px; max-width: 250px; background: #ffffffe6; padding: 4px 7px; border-radius: 4px; pointer-events: none; color: #333;
+    font-size: 11px; line-height: 1.35; transition: opacity .15s; }
+  #uputa.tiho { opacity: .12; }
+  .zum-gumbi { position: absolute; right: 12px; bottom: 12px; display: none; gap: 4px; padding: 4px; background: #ffffffd9; border-radius: 6px; }
+  html.dodir .zum-gumbi { display: flex; }
+  .zum-gumbi button { display: inline-grid; place-items: center; padding: 0; width: 36px; height: 36px; }
+  #izbornik { position: absolute; z-index: 5; background: #fff; border: 1px solid var(--rub); border-radius: 6px; box-shadow: 0 3px 12px rgba(0,0,0,.18); padding: 4px; min-width: 160px; font-size: 12px; }
+  #izbornik .nasl { padding: 3px 8px 5px; color: #666; border-bottom: 1px solid #eee; margin-bottom: 3px; white-space: nowrap; }
+  #izbornik button { display: block; width: 100%; text-align: left; border: 0; padding: 5px 8px; border-radius: 4px; background: none; }
+  #izbornik button:hover, #izbornik button:focus-visible { background: #f1f1f1; outline: none; }
 
-  /* ---- uputa i poruke (gore u sredini) */
-  .info { position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); top: calc(var(--m) + 64px + env(safe-area-inset-top, 0px));
-    width: max-content; max-width: min(640px, calc(100% - 2 * var(--m))); font-size: var(--v2); line-height: 1.4; padding: 7px 14px; border-radius: 16px;
-    text-align: center; pointer-events: none; transition: opacity var(--t); }
-  html.ploca-otvorena.siroko .info { left: calc((100% - var(--panel) - var(--m)) / 2); max-width: min(640px, calc(100% - var(--panel) - 4 * var(--m))); }
-  .info.tiho { opacity: .14; }
-  #poruka.greska { color: var(--opasno); font-weight: 600; }
+  /* ---- poruka: u gornjoj traci (kao alat), na užem zaslonu preko tlocrta gore lijevo */
+  #poruka { color: var(--nagl); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 380px; min-width: 0; }
+  #poruka.greska { color: var(--crv); }
+  @media (max-width: 1359px) {
+    #poruka { position: fixed; z-index: 6; top: calc(var(--gore) + 10px); left: calc(118px + 58px); max-width: calc(100vw - 118px - 330px - 58px - 280px);
+      white-space: normal; background: #fff; border: 1px solid var(--rub); border-radius: 5px; padding: 4px 8px; box-shadow: 0 2px 8px rgba(0,0,0,.12); pointer-events: none; }
+  }
+  @media (max-width: 1299px) { .naslov-dugo, .t-dugo { display: none; } }
+  @media (min-width: 1300px) { .naslov-kratko { display: none; } }
+  @media (max-width: 1249px) { #gore .var-oz, #btnPonisti .t, #btnVrati .t { display: none; } }
 
-  /* ---- izbornik (desni klik ili dugi dodir na element) */
-  #izbornik { position: absolute; z-index: 9; min-width: 200px; padding: 6px; border-radius: 16px; background: var(--podloga-jaka);
-    -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15); border: 1px solid var(--rub); box-shadow: var(--sjena-2); font-size: var(--v2); }
-  #izbornik .nasl { padding: 4px 10px 6px; color: var(--tekst-2); white-space: nowrap; border-bottom: 1px solid var(--rub); margin-bottom: 4px; }
-  #izbornik button { display: block; width: 100%; text-align: left; min-height: 44px; border: 0; border-radius: 12px; padding: 0 12px; background: none; cursor: pointer; font-weight: 600; }
-  #izbornik button:hover, #izbornik button:focus-visible { background: var(--lebdi); outline: none; }
-  #izbornik button.opasno { color: var(--opasno); }
+  /* ---- ploča (desno) */
+  #ploca h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--sivo); margin: 12px 0 5px; font-weight: 600; }
+  #ploca section:first-child h2 { margin-top: 2px; }
+  #ploca p { margin: 6px 0; }
+  .sitno { color: var(--sivo); }
+  .red { display: flex; align-items: center; gap: 6px; margin: 3px 0; flex-wrap: wrap; }
+  .red > label:first-child, .red > .oz { width: 88px; flex: none; color: #444; }
+  .red .vr { font-variant-numeric: tabular-nums; }
+  .red select { min-width: 0; flex: 1; }
+  .gumbi { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+  #ploca .gumbi-var { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 0; }
+  table.zb { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  table.zb td { padding: 2px 0; border-bottom: 1px solid #ebe7de; vertical-align: top; }
+  table.zb td:last-child { text-align: right; padding-left: 8px; }
+  #upozorenja, #napomene { list-style: none; margin: 0; padding: 0; }
+  #upozorenja li, #napomene li { padding: 3px 4px; border-left: 4px solid var(--nar); margin: 2px 0; background: #fff; cursor: pointer; }
+  #upozorenja li.crveno { border-left-color: var(--crv); }
+  #napomene li { border-left-color: #7aa7c7; color: #555; }
+  .uzorak { display: inline-block; width: 26px; height: 0; vertical-align: 3px; margin-right: 4px; }
+  .boja { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+  .sloj { display: flex; align-items: center; margin: 2px 0; cursor: pointer; }
+  #mjestoVar .var-grupa { flex-wrap: wrap; margin: 2px 0 6px; }
+  #mjestoVar .var-oz { display: none; }
+  #mjestoVar input[type=text] { flex: 1 1 100%; }
+  #mjestoVar select { flex: 1; min-width: 0; }
+  #btnPloca { display: none; }
+  .i-cijelo { display: none; }
 
-  /* ---- prozori (Izvori, Novo) */
-  dialog { max-width: min(600px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); border: 1px solid var(--rub); border-radius: 20px; padding: 22px 24px 18px;
-    background: var(--puna); color: var(--tekst); box-shadow: var(--sjena-2); }
-  dialog::backdrop { background: rgba(20, 20, 19, .35); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
-  dialog h2 { margin: 18px 0 6px; font-size: var(--v1); font-weight: 600; }
+  /* ---- prozori (Novo, Poveznica, Izvori) */
+  dialog { max-width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); border: 1px solid var(--rub); border-radius: 8px; padding: 18px 20px 14px;
+    background: #fff; color: var(--tekst); box-shadow: 0 6px 24px rgba(0,0,0,.2); }
+  dialog::backdrop { background: rgba(20, 20, 19, .3); }
+  dialog h2 { margin: 16px 0 6px; font-size: 14px; }
   dialog h2:first-child { margin-top: 0; }
-  dialog p, dialog ul { margin: 0; font-size: var(--v2); }
+  dialog p, dialog ul { margin: 0; }
   dialog p + p { margin-top: 8px; }
   dialog ul { padding-left: 1.1em; }
   dialog li { margin: 3px 0; }
-  dialog form { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 18px; font-size: var(--v2); }
-  dialog form .gumbi { margin: 0; margin-left: auto; }
-  dialog input[type=text] { display: block; width: 100%; margin-top: 12px; font-size: 13px; }
-  .red select { min-width: 0; flex: 1; }
+  dialog form { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  dialog form .gumbi { margin: 0 0 0 auto; }
+  dialog input[type=text] { display: block; width: 100%; margin-top: 12px; }
 
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { transition-duration: 0s !important; animation: none !important; }
-    .samostalan:hover:not(:disabled) { transform: none; }
+  /* ---- dodirni zaslon (i šire): veća područja dodira */
+  html.dodir button, html.dodir a.gumb, html.dodir select, html.dodir input[type=text], html.dodir input[type=number] { min-height: 44px; }
+  html.dodir button, html.dodir a.gumb { min-width: 44px; }
+
+  /* ---- uži zaslon (mobitel, manji tablet): gore traka s 44 px gumbima, tlocrt, opcije i alati u traci dolje, napomena */
+  @media (max-width: 1099px) {
+    :root { --gore: calc(54px + env(safe-area-inset-top, 0px)); }
+    .pozornica { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--gore) minmax(0, 1fr) auto auto; grid-template-areas: "gore" "platno" "alati" "dno"; }
+    #gore { gap: 4px; padding: env(safe-area-inset-top, 0px) calc(6px + env(safe-area-inset-right, 0px)) 0 calc(6px + env(safe-area-inset-left, 0px)); }
+    #gore h1 { margin: 0 6px 0 4px; }
+    #gore button, #gore a.gumb { min-height: 44px; min-width: 44px; }
+    #btnPonisti, #btnVrati { justify-content: center; }
+    #btnPonisti .t, #btnVrati .t { display: none; }
+    #btnPloca { display: inline-flex; align-items: center; gap: 6px; }
+    #ploca { grid-area: platno; z-index: 7; border-left: 0; box-shadow: 0 4px 18px rgba(0,0,0,.18); padding: 8px 12px 14px; touch-action: pan-y; }
+    #ploca button, #ploca select, #ploca input[type=text], #ploca input[type=number] { min-height: 44px; }
+    #ploca .sloj { min-height: 40px; }
+    #alati { grid-area: alati; border-right: 0; border-top: 1px solid var(--rub); padding: 6px calc(6px + env(safe-area-inset-right, 0px)) 6px calc(6px + env(safe-area-inset-left, 0px));
+      overflow: visible; gap: 6px; background: var(--panel); }
+    #opcije { order: -1; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+    .opcije > div { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+    .opcije .nas { margin: 0; font-size: 13px; }
+    .opcije select { width: auto; max-width: 190px; }
+    .opcije input[type=number] { width: 62px; }
+    #op-crta button { width: auto; white-space: nowrap; }
+    .opcije button, .opcije select, .opcije input { min-height: 44px; }
+    .traka { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x; }
+    .traka::-webkit-scrollbar { display: none; }
+    .traka ul { flex-direction: row; width: max-content; }
+    .traka .nas { display: none; }
+    .traka button { width: auto; min-height: 44px; min-width: 44px; padding: 0 14px; text-align: center; white-space: nowrap; }
+    .l-dugo { display: none; } .l-kratko { display: inline; }
+    .traka.dalje-d { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+    .traka.dalje-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+    .traka.dalje-l.dalje-d { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+    #dno { padding: 4px calc(10px + env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px)); }
+    .napomena { margin: 0 auto; text-align: center; text-wrap: balance; }
+    .zum-gumbi { display: flex; }
+    .zum-gumbi .t-cijelo { display: none; } .zum-gumbi .i-cijelo { display: block; }
+    .zum-gumbi button { width: 44px; height: 44px; }
+    #poruka { left: 58px; right: 8px; max-width: none; text-align: center; }
+    input[type=text], input[type=number], select, textarea { font-size: 16px; }
+    #izbornik button { min-height: 44px; font-size: 14px; }
+    #uputa { max-width: min(250px, calc(100% - 70px)); }
   }
+  @media (max-width: 459px) { #gore h1, .t-ploca { display: none; } #btnPloca { justify-content: center; } }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0s !important; animation: none !important; } }
 </style>
 </head>
 <body>
 <main class="pozornica" id="pozornica">
-  <canvas id="platno" data-test="platno" aria-label="Tlocrt zemljišta za slaganje rasporeda"></canvas>
+  <header id="gore">
+    <h1><span class="naslov-dugo">Kaskade · raspored</span><span class="naslov-kratko">Kaskade</span></h1>
+    <span class="mjesto" id="mjestoVarGore">
+      <span class="var-grupa" id="varGrupa">
+        <label class="var-oz" for="imeVarijante">Varijanta</label>
+        <input type="text" id="imeVarijante" data-test="ime" autocomplete="off" spellcheck="false" aria-label="ime varijante">
+        <button type="button" id="btnSpremi" data-test="spremi" title="Spremi u ovaj preglednik (Cmd/Ctrl+S)">Spremi<span class="t-dugo"> varijantu</span></button>
+        <select id="popisVarijanti" data-test="popis" aria-label="varijante"></select>
+        <button type="button" id="btnOtvori" data-test="otvori">Otvori</button>
+        <button type="button" id="btnNovo" data-test="novo" title="Prazna varijanta: ništa na zemlji (Poništi vraća prethodnu)">Novo</button>
+      </span>
+    </span>
+    <span style="width:10px;flex:none"></span>
+    <button type="button" id="btnPonisti" data-test="ponisti" aria-label="Poništi" title="Poništi (Cmd/Ctrl+Z)"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 4 8l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 8H12a4 4 0 0 1 0 8H8.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg><span class="t">Poništi</span></button>
+    <button type="button" id="btnVrati" data-test="vrati" aria-label="Vrati" title="Vrati (Cmd/Ctrl+Shift+Z)"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 16 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.5 8H8a4 4 0 0 0 0 8h3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg><span class="t">Vrati</span></button>
+    <span class="mjesto" id="mjestoCijelo"><button type="button" id="btnCijelo" title="prikaži cijelu podlogu" aria-label="Cijela podloga"><span class="t-cijelo">Cijela podloga</span><svg class="i-cijelo" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 7V3h4M11 3h4v4M15 11v4h-4M7 15H3v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span>
+    <span class="razmak"></span>
+    <div id="poruka" data-test="poruka" role="status" hidden></div>
+    <a id="na-pregled" class="gumb" href="../index.html" data-test="na-pregled" title="3D pregled postojećeg stanja">
+      <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 1.8 15.6 5.5v7L9 16.2 2.4 12.5v-7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M2.6 5.6 9 9.2l6.4-3.6M9 9.2v6.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>3D pregled</span>
+    </a>
+    <button type="button" id="btnPloca" aria-controls="ploca" aria-expanded="false" aria-pressed="false" aria-label="Ploča: varijanta, zbroj, slojevi">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="2.5" y="3" width="13" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 3v12" stroke="currentColor" stroke-width="1.6"/></svg><span class="t-ploca">Ploča</span>
+    </button>
+    <button type="button" id="izvoriGumb" aria-label="Izvori i o rasporedu" aria-haspopup="dialog">Izvori</button>
+  </header>
 
-  <div class="vrh">
-    <div class="vrh-l">
-      <div class="ploca ime-k">
-        <span class="ime" aria-hidden="true">kaskade</span><h1 class="sr">Kaskade · raspored</h1>
-        <div class="skupina" role="group" aria-label="Povijest">
-          <button type="button" class="gumb ikona" id="btnPonisti" data-test="ponisti" aria-label="Poništi" title="Poništi (Cmd/Ctrl+Z)"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 4 8l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 8H12a4 4 0 0 1 0 8H8.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
-          <button type="button" class="gumb ikona" id="btnVrati" data-test="vrati" aria-label="Vrati" title="Vrati (Cmd/Ctrl+Shift+Z)"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 16 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.5 8H8a4 4 0 0 0 0 8h3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
-        </div>
-      </div>
-    </div>
-    <div class="vrh-d">
-      <button type="button" id="btnPloca" class="gumb samostalan s-ikonom" aria-controls="ploca" aria-expanded="false" aria-pressed="false" aria-label="Ploča: varijanta, zbroj, slojevi">
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="2.5" y="3" width="13" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 3v12" stroke="currentColor" stroke-width="1.6"/></svg><span class="sirok">Ploča</span>
-      </button>
-      <button type="button" id="izvoriGumb" class="gumb samostalan s-ikonom" aria-label="Izvori i o rasporedu" aria-haspopup="dialog">
-        <span class="sirok">Izvori</span>
-        <svg class="uzak" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 8v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="9" cy="5.3" r="1.1" fill="currentColor"/></svg>
-      </button>
-      <a id="na-pregled" class="gumb samostalan" href="../index.html" data-test="na-pregled" title="3D pregled postojećeg stanja">
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 1.8 15.6 5.5v7L9 16.2 2.4 12.5v-7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M2.6 5.6 9 9.2l6.4-3.6M9 9.2v6.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>3D pregled</span>
-      </a>
+  <div id="alati">
+    <nav class="traka" id="traka" aria-label="Alati">
+      <ul>
+        <li><button type="button" data-alat="odaberi" title="V"><span class="l-dugo">Odaberi / pomakni</span><span class="l-kratko">Odaberi</span></button></li>
+        <li class="nas" aria-hidden="true">Postavi</li>
+        <li><button type="button" data-alat="kucica" data-test="alat-kucica" title="K">Kućica</button></li>
+        <li><button type="button" data-alat="objekt" data-test="alat-objekt" title="O">Veći objekt</button></li>
+        <li><button type="button" data-alat="cesta" data-test="alat-cesta" title="C">Cesta</button></li>
+        <li><button type="button" data-alat="staza" data-test="alat-staza" title="S">Staza</button></li>
+        <li><button type="button" data-alat="ograda" title="G">Ograda</button></li>
+        <li><button type="button" data-alat="ulaz" title="U"><span class="l-dugo">Ulaz (rub zemljišta)</span><span class="l-kratko">Ulaz</span></button></li>
+        <li><button type="button" data-alat="rasvjeta" title="L"><span class="l-dugo">Stup rasvjete</span><span class="l-kratko">Rasvjeta</span></button></li>
+        <li><button type="button" data-alat="stablo" title="T">Stablo</button></li>
+      </ul>
+    </nav>
+    <div class="opcije" id="opcije">
+      <div id="op-kucica"><label class="nas" for="novaTip">Nova kućica</label><select id="novaTip" data-test="nova-tip"></select>
+        <span class="mjere"><input type="number" id="novaSir" step="0.5" aria-label="širina, m" title="širina, m"> × <input type="number" id="novaDul" step="0.5" aria-label="duljina, m" title="duljina, m"></span></div>
+      <div id="op-objekt"><label class="nas" for="novaVrsta">Novi objekt</label><select id="novaVrsta"></select></div>
+      <div id="op-crta" hidden><span class="nas">Crta</span><span id="crtaInfo"></span>
+        <button type="button" id="btnNatragTocka">Zadnja točka natrag</button><button type="button" id="btnOdustani">Odustani</button><button type="button" class="glavni" id="btnZavrsi" data-test="zavrsi">Završi</button></div>
     </div>
   </div>
 
-  <div class="ploca info" id="uputa" data-test="uputa"></div>
-  <div class="ploca info" id="poruka" data-test="poruka" role="status" hidden></div>
+  <div id="platnoOkvir">
+    <canvas id="platno" data-test="platno" aria-label="Tlocrt zemljišta za slaganje rasporeda"></canvas>
+    <div id="sjever" aria-label="sjever gore"><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><path d="M17 2 L25 26 L17 20 L9 26 Z" fill="#222"/></svg><div style="margin-top:-6px">S</div></div>
+    <div id="mjerilo"><div id="mjeriloCrta"></div><div id="mjeriloTekst"></div></div>
+    <div id="uputa" class="tiho" data-test="uputa"></div>
+    <div class="zum-gumbi" id="zumGumbi" role="group" aria-label="Zum">
+      <button type="button" id="zumManje" aria-label="Umanji"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <button type="button" id="zumVise" aria-label="Uvećaj"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9h11M9 3.5v11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    </div>
+    <div id="izbornik" data-test="izbornik" role="menu" hidden></div>
+  </div>
 
-  <aside class="ploca-panel" id="ploca" aria-label="Ploča" hidden>
+  <aside id="ploca" aria-label="Ploča">
     <section>
       <h2>Varijanta</h2>
-      <div class="red"><label for="imeVarijante">ime</label><input type="text" id="imeVarijante" data-test="ime" autocomplete="off" spellcheck="false"></div>
-      <div class="gumbi">
-        <button type="button" class="gumb okvir" id="btnSpremi" data-test="spremi">Spremi</button>
-        <button type="button" class="gumb okvir" id="btnNovo" data-test="novo">Novo</button>
-      </div>
-      <div class="red"><label for="popisVarijanti">varijante</label><select id="popisVarijanti" data-test="popis"></select><button type="button" class="gumb okvir" id="btnOtvori" data-test="otvori">Otvori</button></div>
-      <div class="gumbi">
-        <button type="button" class="gumb okvir" id="btnPreuzmi" data-test="preuzmi">Preuzmi varijantu</button>
-        <button type="button" class="gumb okvir" id="btnUcitajDat" data-test="ucitaj">Učitaj varijantu</button>
-        <button type="button" class="gumb okvir" id="btnSlika" data-test="slika">Slika plana</button>
-        <button type="button" class="gumb okvir" id="btnPoveznica" data-test="poveznica">Poveznica</button>
+      <span class="mjesto" id="mjestoVar"></span>
+      <div class="gumbi-var">
+        <button type="button" id="btnPreuzmi" data-test="preuzmi">Preuzmi varijantu</button>
+        <button type="button" id="btnUcitajDat" data-test="ucitaj">Učitaj varijantu</button>
+        <button type="button" id="btnSlika" data-test="slika">Slika plana</button>
+        <button type="button" id="btnPoveznica" data-test="poveznica">Poveznica</button>
       </div>
       <p class="sitno" id="pamti">Rad i spremljene varijante pamte se u ovom pregledniku, u svim njegovim karticama. Na drugi uređaj varijanta ide poveznicom ili preuzetom datotekom.</p>
       <input type="file" id="datoteka" accept=".json,application/json" hidden data-test="datoteka">
@@ -245,7 +293,7 @@
       <h2>Provjere</h2>
       <div class="red"><label for="pRazmak">razmak kućica</label><input type="number" id="pRazmak" step="0.5" min="0"> m</div>
       <div class="red"><label for="pNagib">najveći nagib</label><input type="number" id="pNagib" step="1" min="0"> %</div>
-      <div class="red"><label for="pPmS">parking mjesto</label><input type="number" id="pPmS" step="0.1" style="width:66px"> × <input type="number" id="pPmD" step="0.1" style="width:66px" aria-label="duljina parking mjesta"> m</div>
+      <div class="red"><label for="pPmS">parking mjesto</label><input type="number" id="pPmS" step="0.1" style="width:56px"> × <input type="number" id="pPmD" step="0.1" style="width:56px" aria-label="duljina parking mjesta"> m</div>
       <div class="red"><label for="pProlaz">prolaz parkinga</label><input type="number" id="pProlaz" step="0.5"> m</div>
     </section>
     <section>
@@ -255,45 +303,14 @@
     </section>
     <section>
       <h2>Opis varijante</h2>
-      <textarea id="opisVarijante" rows="3"></textarea>
+      <textarea id="opisVarijante" rows="3" aria-label="opis varijante"></textarea>
     </section>
   </aside>
 
-  <div class="ploca mjerilo-k" id="mjeriloK">
-    <div class="sj" aria-label="sjever gore"><svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path d="M7 1 12 14 7 10.5 2 14z" fill="currentColor"/></svg><span>S</span></div>
-    <div><div id="mjeriloCrta"></div><div id="mjeriloTekst"></div></div>
-    <span id="pokazivac" data-test="pokazivac" hidden></span>
-  </div>
-  <div class="ploca skupina zum-gumbi" role="group" aria-label="Zum">
-    <button type="button" class="gumb ikona" id="zumManje" aria-label="Umanji"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-    <button type="button" class="gumb ikona" id="zumVise" aria-label="Uvećaj"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9h11M9 3.5v11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-    <button type="button" class="gumb ikona" id="btnCijelo" aria-label="Cijela podloga" title="Cijela podloga"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 7V3h4M11 3h4v4M15 11v4h-4M7 15H3v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-  </div>
-
-  <div class="dno" id="dno">
-    <div class="ploca opcije" id="opcije" hidden>
-      <div id="op-kucica" hidden><label for="novaTip">nova kućica</label><select id="novaTip" data-test="nova-tip"></select><input type="number" id="novaSir" step="0.5" aria-label="širina, m"> × <input type="number" id="novaDul" step="0.5" aria-label="duljina, m"> m</div>
-      <div id="op-objekt" hidden><label for="novaVrsta">novi objekt</label><select id="novaVrsta"></select></div>
-      <div id="op-crta" hidden><span id="crtaInfo"></span>
-        <button type="button" class="gumb" id="btnNatragTocka"><span class="dugo">Zadnja točka natrag</span><span class="kratko">Natrag</span></button><button type="button" class="gumb" id="btnOdustani">Odustani</button><button type="button" class="gumb glavni" id="btnZavrsi" data-test="zavrsi">Završi</button></div>
-    </div>
-    <nav class="ploca traka" id="traka" aria-label="Alati">
-      <ul>
-        <li><button type="button" class="gumb" data-alat="odaberi" title="V">Odaberi</button></li>
-        <li><button type="button" class="gumb" data-alat="kucica" data-test="alat-kucica" title="K">Kućica</button></li>
-        <li><button type="button" class="gumb" data-alat="objekt" data-test="alat-objekt" title="O">Veći objekt</button></li>
-        <li><button type="button" class="gumb" data-alat="cesta" data-test="alat-cesta" title="C">Cesta</button></li>
-        <li><button type="button" class="gumb" data-alat="staza" data-test="alat-staza" title="S">Staza</button></li>
-        <li><button type="button" class="gumb" data-alat="ograda" title="G">Ograda</button></li>
-        <li><button type="button" class="gumb" data-alat="ulaz" title="U">Ulaz</button></li>
-        <li><button type="button" class="gumb" data-alat="rasvjeta" title="L">Rasvjeta</button></li>
-        <li><button type="button" class="gumb" data-alat="stablo" title="T">Stablo</button></li>
-      </ul>
-    </nav>
+  <footer id="dno">
+    <span id="pokazivac" data-test="pokazivac">x —   y —</span>
     <p class="napomena" id="napomena">Vizualizacija postojećeg stanja i okolice, privremeni teren. Nije odobren projekt.</p>
-  </div>
-
-  <div id="izbornik" data-test="izbornik" role="menu" hidden></div>
+  </footer>
 </main>
 
 <dialog id="dlgNovo" aria-labelledby="novoNaslov">
@@ -332,6 +349,8 @@ var KLJUC = "kaskade.raspored.v1";   // localStorage: .stanje, .povijest, .prika
 var ROOT = document.documentElement;
 var MOB = innerWidth < 1100;          // kao 3D pregled: manja podloga najprije, puna tek na zumu
 var TOUCH = matchMedia("(hover: none), (pointer: coarse)").matches;
+var SIROKO_OD = 1100;               // od te širine izgled kao alat na Macu (alati lijevo, ploča desno); uže: alati dolje, ploča na gumb
+if (TOUCH) ROOT.classList.add("dodir");
 
 // ======================================================================= podaci
 var POD = null, SL = null, VIS = null, NAG = null;
@@ -469,13 +488,10 @@ function W() { return cv.clientWidth; } function H() { return cv.clientHeight; }
 function uZaslon(x, y, v) { v = v || POGLED; return [v.W / 2 + (x - v.cx) * v.s, v.H / 2 - (y - v.cy) * v.s]; }
 function uSvijet(sx, sy, v) { v = v || POGLED; return [v.cx + (sx - v.W / 2) / v.s, v.cy - (sy - v.H / 2) / v.s]; }
 function stegniS(s) { return Math.max(0.3, Math.min(200, s)); }
-// slobodni dio prozora (bez gornjih kontrola, donje trake i ploče kad je uz desni rub)
+// slobodni dio tlocrta, u koordinatama platna (platno je između gornje trake, alata, ploče i donje trake)
 function slobodno() {
   var w = W(), h = H(), r = { l: 12, t: 12, r: w - 12, b: h - 12 };
-  var v = document.querySelector(".vrh-l").getBoundingClientRect(); r.t = Math.max(r.t, v.bottom + 8);
-  var d = $("dno").getBoundingClientRect(); if (d.height) r.b = Math.min(r.b, d.top - 8);
-  var p = $("ploca"); if (!p.hidden) { var q = p.getBoundingClientRect(); if (q.width < 0.6 * w) r.r = Math.min(r.r, q.left - 8); }
-  if (r.r - r.l < 80) { r.l = 12; r.r = w - 12; } if (r.b - r.t < 80) { r.t = 12; r.b = h - 12; }
+  if (r.r - r.l < 80) { r.l = 0; r.r = w; } if (r.b - r.t < 80) { r.t = 0; r.b = h; }
   return r;
 }
 function cijelaPodloga() {
@@ -492,7 +508,17 @@ function zumiraj(k) {
 function velicina() {
   var d = window.devicePixelRatio || 1; cv.width = Math.round(W() * d); cv.height = Math.round(H() * d);
   POGLED.W = W(); POGLED.H = H(); POGLED.d = d;
-  ROOT.classList.toggle("siroko", innerWidth >= 760);
+  rasporedi();
+}
+// široko: ime, Spremi, popis, Otvori i Novo u gornjoj traci, Cijela podloga uz Poništi / Vrati (kao alat na Macu);
+// usko: varijanta u ploči, Cijela podloga uz zum na tlocrtu
+function rasporedi() {
+  var s = innerWidth >= SIROKO_OD, bilo = ROOT.classList.contains("siroko");
+  ROOT.classList.toggle("siroko", s);
+  var v = $("varGrupa"), c = $("btnCijelo"), mv = s ? $("mjestoVarGore") : $("mjestoVar"), mc = s ? $("mjestoCijelo") : $("zumGumbi");
+  if (v.parentNode !== mv) mv.appendChild(v);
+  if (c.parentNode !== mc) mc.appendChild(c);
+  if (s !== bilo) postaviPlocu(PLOCA_OTV, true);
 }
 
 // ======================================================================= crtanje (boje i znakovi kao alat na Macu)
@@ -894,8 +920,8 @@ function alat(a) {
 }
 var UPUTE_MIS = {
   odaberi: "Klik: odaberi · povuci: pomakni · povuci prazno: pomak prikaza · kotačić: zum · ručica (krug): zakret po 5° · R / Shift+R: ±5° · Cmd+D: umnoži · Delete ili desni klik: obriši · strelice: 0,5 m (Shift 0,1 m) · na liniji dvoklik: nova točka, Alt+klik na točku: briši točku",
-  kucica: "Klik: postavi kućicu (tip i mjere dolje) · žuti kvadrat = ulaz, strelica = pogled · Esc: natrag",
-  objekt: "Klik: postavi veći objekt (vrsta dolje); mjere i naziv u ploči",
+  kucica: "Klik: postavi kućicu (tip i mjere uz alate) · žuti kvadrat = ulaz, strelica = pogled · Esc: natrag",
+  objekt: "Klik: postavi veći objekt (vrsta uz alate); mjere i naziv u ploči",
   cesta: "Klik: točka ceste (5 m) · dvoklik, Enter ili Završi: kraj · Backspace: zadnja točka natrag · Esc: odustani",
   staza: "Klik: točka staze (1,5 m) · dvoklik, Enter ili Završi: kraj · Backspace: zadnja točka natrag · Esc: odustani",
   ograda: "Klik: točka ograde · dvoklik, Enter ili Završi: kraj",
@@ -904,8 +930,8 @@ var UPUTE_MIS = {
 };
 var UPUTE_DODIR = {
   odaberi: "Dodir: odaberi · povuci element: pomakni · povuci prazno: pomak · dva prsta: zum · ručica (krug): zakret · dugi dodir: obriši ili umnoži",
-  kucica: "Dodir: postavi kućicu (tip i mjere dolje) · povuci: pomak prikaza",
-  objekt: "Dodir: postavi veći objekt (vrsta dolje) · povuci: pomak prikaza",
+  kucica: "Dodir: postavi kućicu (tip i mjere uz alate) · povuci: pomak prikaza",
+  objekt: "Dodir: postavi veći objekt (vrsta uz alate) · povuci: pomak prikaza",
   cesta: "Dodir: točka ceste (5 m) · Završi ili dvostruki dodir: kraj",
   staza: "Dodir: točka staze (1,5 m) · Završi ili dvostruki dodir: kraj",
   ograda: "Dodir: točka ograde · Završi ili dvostruki dodir: kraj",
@@ -918,9 +944,9 @@ function uputa(probudi) {
   if (CRTANJE) t += " (" + CRTANJE.tocke.length + " točaka, " + f(duljinaCrte(CRTANJE.tocke), 1) + " m)";
   if (ALAT_ !== "odaberi") t += TOUCH ? " · dugi dodir na element: obriši" : " · desni klik na element: obriši";
   u.textContent = t;
-  if (probudi) { u.classList.remove("tiho"); clearTimeout(uputaT); uputaT = setTimeout(function () { u.classList.add("tiho"); }, 5000); }
+  if (probudi && TOUCH) { u.classList.remove("tiho"); clearTimeout(uputaT); uputaT = setTimeout(function () { u.classList.add("tiho"); }, 5000); }
 }
-// uputa: nakon 5 s gotovo prozirna, puna kad je miš iznad nje (klikovi i kotačić idu tlocrtu)
+// uputa: kao alat na Macu gotovo prozirna, puna kad je miš iznad nje (klikovi i kotačić idu tlocrtu); na dodir 5 s puna nakon promjene alata
 window.addEventListener("pointermove", function (ev) {
   if (ev.pointerType !== "mouse") return;
   var u = $("uputa"), r = u.getBoundingClientRect(), iznad = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
@@ -930,14 +956,14 @@ var porukaT = 0;
 function poruka(t, greska) {
   var p = $("poruka"); clearTimeout(porukaT);
   if (!t) { p.hidden = true; $("uputa").hidden = false; return; }
-  p.textContent = t; p.classList.toggle("greska", !!greska); p.hidden = false; $("uputa").hidden = true;
+  p.textContent = t; p.classList.toggle("greska", !!greska); p.hidden = false; if (!ROOT.classList.contains("siroko")) $("uputa").hidden = true;
   porukaT = setTimeout(function () { p.hidden = true; $("uputa").hidden = false; }, greska ? 9000 : 6000);
 }
-// opcije alata iznad trake: nova kućica (tip, mjere), novi objekt (vrsta), crta (točke, Završi, Odustani)
+// opcije alata (široko: u stupcu alata, usko: iznad trake): nova kućica (tip, mjere), novi objekt (vrsta), crta (točke, Završi, Odustani)
 function opcije() {
-  var t = ALAT_, crta = t === "cesta" || t === "staza" || t === "ograda";
-  $("op-kucica").hidden = t !== "kucica"; $("op-objekt").hidden = t !== "objekt"; $("op-crta").hidden = !crta;
-  $("opcije").hidden = !(t === "kucica" || t === "objekt" || crta);
+  var t = ALAT_, crta = t === "cesta" || t === "staza" || t === "ograda", s = ROOT.classList.contains("siroko");
+  $("op-kucica").hidden = !(s || t === "kucica"); $("op-objekt").hidden = !(s || t === "objekt"); $("op-crta").hidden = !crta;
+  $("opcije").hidden = !(s || t === "kucica" || t === "objekt" || crta);
   if (crta) {
     var n = CRTANJE ? CRTANJE.tocke.length : 0;
     $("crtaInfo").textContent = n ? n + (n === 1 ? " točka" : n < 5 ? " točke" : " točaka") + " · " + f(duljinaCrte(CRTANJE.tocke), 1) + " m" : "prva točka: " + (TOUCH ? "dodir" : "klik");
@@ -1388,9 +1414,11 @@ addEventListener("pagehide", spremiSve);
 document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") spremiSve(); });
 
 // ======================================================================= raspored sučelja
+var PLOCA_OTV = false;   // izbor gumba Ploča (usko); na širokom je ploča uvijek uz desni rub
 function postaviPlocu(otv, bezSpremanja) {
-  $("ploca").hidden = !otv; var b = $("btnPloca"); b.setAttribute("aria-expanded", String(otv)); b.setAttribute("aria-pressed", String(otv));
-  ROOT.classList.toggle("ploca-otvorena", otv); if (!bezSpremanja) oznaci("prikaz");
+  PLOCA_OTV = !!otv; var vid = PLOCA_OTV || ROOT.classList.contains("siroko");
+  $("ploca").hidden = !vid; var b = $("btnPloca"); b.setAttribute("aria-expanded", String(vid)); b.setAttribute("aria-pressed", String(vid));
+  ROOT.classList.toggle("ploca-otvorena", vid); if (!bezSpremanja) oznaci("prikaz");
 }
 function mjeriDno() { var h = $("dno").offsetHeight; $("pozornica").style.setProperty("--dno", h + "px"); }
 function rubTrake() { var t = $("traka"), pre = t.scrollWidth > t.clientWidth + 1;
@@ -1412,7 +1440,7 @@ function start() {
     $("novaSir").value = DEF.kucica_m[0]; $("novaDul").value = DEF.kucica_m[1];
     $("novaTip").innerHTML = Object.keys(TIPOVI).map(function (k) { return "<option value='" + k + "'>" + TIPOVI[k].naziv + "</option>"; }).join("");
     $("novaVrsta").innerHTML = Object.keys(VRSTE).filter(function (k) { return k !== "kucica"; }).map(function (k) { return "<option value='" + k + "'>" + VRSTE[k].naziv + "</option>"; }).join("");
-    postaviPlocu(innerWidth >= 1100, true);
+    postaviPlocu(innerWidth >= SIROKO_OD, true);
     var imaPogled = vratiSpremljeno();
     var uzorak = function (k) { var g = GRANICE[k]; return g ? "<span class=uzorak style='border-top:" + Math.max(1, Math.round(g.sirina)) + "px " + (g.crtice.length ? "dashed " : "solid ") + g.boja + "'></span>" : ""; };
     $("slojevi").innerHTML = Object.keys(SLOJEVI).map(function (k) { return "<label class=sloj><input type=checkbox data-s='" + k + "'" + (SLOJEVI[k] ? " checked" : "") + ">" + uzorak(k) + SLOJ_NAZIVI[k] + "</label>"; }).join("");
@@ -1460,12 +1488,12 @@ $("na-pregled").addEventListener("click", spremiSve);
 $("izvoriGumb").onclick = function () { $("izvori").showModal(); };
 $("izvoriPopis").innerHTML = IZVORI.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("");
 $("kakoPopis").innerHTML = (TOUCH ? [
-  "Alat se bira u traci dolje; dodir na tlocrt postavlja kućicu, objekt, ulaz, rasvjetu ili stablo.",
+  "Alat se bira lijevo (na uskom zaslonu u traci dolje); dodir na tlocrt postavlja kućicu, objekt, ulaz, rasvjetu ili stablo.",
   "Cesta, staza i ograda: dodir za svaku točku, zatim Završi (ili dvostruki dodir).",
   "Odaberi: dodir na element pa povlačenje pomiče; ručica (krug) zakreće; dugi dodir otvara Obriši i Umnoži.",
-  "Dva prsta: zum i pomak. Ploča (gore desno): varijanta, odabrano, zbroj, upozorenja, provjere i slojevi."
+  "Dva prsta: zum i pomak. Ploča desno (na uskom zaslonu gumb Ploča gore): varijanta, odabrano, zbroj, upozorenja, provjere i slojevi."
 ] : [
-  "Alat se bira u traci dolje ili tipkom (V, K, O, C, S, G, U, L, T); klik na tlocrt postavlja element.",
+  "Alat se bira lijevo (na uskom prozoru u traci dolje) ili tipkom (V, K, O, C, S, G, U, L, T); klik na tlocrt postavlja element.",
   "Cesta, staza i ograda: klik za svaku točku, zatim dvoklik, Enter ili Završi.",
   "Odaberi: povuci element ili ručicu (krug) za zakret; R / Shift+R ±5°; strelice 0,5 m; Cmd+D umnoži; Delete ili desni klik briše.",
   "Kotačić: zum; povlačenje praznog dijela: pomak. Cmd+Z / Cmd+Shift+Z: Poništi / Vrati."
@@ -1479,8 +1507,10 @@ $("opisVarijante").onchange = function () { var v = $("opisVarijante").value; pr
 $("traka").addEventListener("scroll", rubTrake, { passive: true });
 $("traka").addEventListener("wheel", function (e) { var t = $("traka"); if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && t.scrollWidth > t.clientWidth) { t.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
 if (window.ResizeObserver) new ResizeObserver(function () { mjeriDno(); }).observe($("dno"));
-window.addEventListener("resize", function () { velicina(); mjeriDno(); rubTrake(); crtaj(); });
+window.addEventListener("resize", function () { velicina(); opcije(); rubTrake(); crtaj(); });
+if (window.ResizeObserver) new ResizeObserver(function () { if (cv.clientWidth !== POGLED.W || cv.clientHeight !== POGLED.H) { velicina(); crtaj(); } }).observe($("platnoOkvir"));
 $("pokazivac").hidden = TOUCH;
+rasporedi(); postaviPlocu(innerWidth >= SIROKO_OD, true);   // raspored sučelja odmah, prije učitavanja podloge
 // sučelje za provjere (testovi): samo čitanje stanja i pretvorbi
 window.ALAT = { spreman: false,
   stanje: function () { return JSON.parse(snimka()); }, pogled: function () { return { cx: POGLED.cx, cy: POGLED.cy, s: POGLED.s }; },
@@ -1489,7 +1519,8 @@ window.ALAT = { spreman: false,
   odabrano: function () { return ODABIR ? kopija(ODABIR) : null; }, alat: function () { return ALAT_; }, crtanje: function () { return CRTANJE ? kopija(CRTANJE) : null; },
   upozorenja: function () { return kopija(UPOZ); }, zbroj: izracunajZbroj, koraka: function () { return [POVIJEST.length, NAPRIJED.length]; },
   slojevi: function () { return kopija(SLOJEVI); }, postaviSloj: function (k, v) { SLOJEVI[k] = !!v; var i = document.querySelector("[data-s='" + k + "']"); if (i) i.checked = !!v; crtajSada(); oznaci("prikaz"); },
-  zapis: zapisVarijante, slobodno: slobodno, spremi: spremi, otvori: otvori, poveznica: poveznica, preuzmiSliku: preuzmiSliku,
+  zapis: zapisVarijante, slobodno: function () { var r = slobodno(), c = cv.getBoundingClientRect(); return { l: r.l + c.left, t: r.t + c.top, r: r.r + c.left, b: r.b + c.top }; },
+  platno: function () { var c = cv.getBoundingClientRect(); return { l: c.left, t: c.top, w: c.width, h: c.height }; }, spremi: spremi, otvori: otvori, poveznica: poveznica, preuzmiSliku: preuzmiSliku,
   varijante: function () { return { stranica: VARIJANTE.map(function (v) { return v.ime; }), preglednik: Object.keys(citajSpremljene()).sort(), odabrana: $("popisVarijanti").value }; },
   platnoPlana: function () { var c = platnoPlana(); return [c.width, c.height]; }, podloga: function () { return { puna: PODLOGA.puna, sirina: PODLOGA.slika ? PODLOGA.slika.naturalWidth : 0 }; },
   spremljeno: function () { spremiSve(); var g = function (k) { try { return JSON.parse(lsGet(k) || "null"); } catch (e) { return "greška"; } }, h = citajPovijest(lsGet("povijest"));
